@@ -1,0 +1,61 @@
+name: channel-pilot
+services:
+  channel-insights:
+    image: "${PILOT_IMAGE:?Set an immutable image digest}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PILOT_PORT:-18082}:8082"
+    environment:
+      PORT: "8082"
+      BIND_ADDRESS: 0.0.0.0
+      STATE_DIR: /state
+      CHANNEL_ACCOUNTS_FILE: /run/channel/accounts.json
+      CHANNEL_SCOPE: ALL
+      COOKIE_SECURE: "${PILOT_TLS:-false}"
+      TZ: Asia/Shanghai
+      INTENT_MODE: "${PILOT_INTENT_MODE:-offline}"
+      OPENAI_BASE_URL: "${PILOT_MODEL_URL:-http://host.docker.internal:18183/v1}"
+      OPENAI_MODEL: "${PILOT_MODEL:-local-qwen}"
+      MODEL_JSON_SCHEMA: "${PILOT_JSON_SCHEMA:-false}"
+      MODEL_TIMEOUT_SECONDS: "${PILOT_TIMEOUT:-90}"
+      MODEL_INPUT_CNY_PER_MILLION: "${PILOT_INPUT_PRICE:-}"
+      MODEL_OUTPUT_CNY_PER_MILLION: "${PILOT_OUTPUT_PRICE:-}"
+      SPRING_CONFIG_IMPORT: "configtree:/run/model/"
+      DATAAGENT_URL: ""
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65 -XX:+ExitOnOutOfMemoryError"
+    user: "10001:10001"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - type: bind
+        source: "${PILOT_MODEL_CONFIG:?Set a private model config directory}"
+        target: /run/model
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PILOT_STATE:?Set an absolute release state path}"
+        target: /state
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${PILOT_ACCOUNTS:?Set an absolute account file path}"
+        target: /run/channel/accounts.json
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+    stop_grace_period: 45s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

@@ -33,6 +33,7 @@ class IntegrationTest {
     @Autowired ObjectMapper mapper;
     @Autowired DataAgent service;
     @Autowired Store store;
+    @Autowired Access access;
 
     @DynamicPropertySource static void serve(DynamicPropertyRegistry registry) throws IOException {
         fixture = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
@@ -116,6 +117,36 @@ class IntegrationTest {
         graphResponse.set(events.replace("\"resellerKey\\\":531","\"resellerKey\\\":438"));
         assertThat(service.verify(newQuery.queryId()).status()).isEqualTo("MISMATCH");
         assertThat(store.tasks()).isEmpty();
+    }
+
+    @Test void independentPlanChecksAndScopeGate() throws Exception {
+        slots("{\"action\":\"QUERY\"}");
+        var a=ask("只看专业自行车店降额前三");
+        var plan=DataAgent.Interpretation.from(a.plan());
+        var json=mapper.writeValueAsString(Map.of("plan",plan,"ranking",a.ranking()));
+        var events="data:"+mapper.writeValueAsString(Map.of("eventType","FINAL_ANSWER","text",json))+"\n\n";
+        graphResponse.set(events);
+        var verified=service.verify(a.queryId(),"SEMANTIC");
+        assertThat(verified.status()).isEqualTo("MATCH");
+        assertThat(verified.compared()).contains("metric","basis","limit");
+        assertThat(graphQuery.get()).contains(a.question()).doesNotContain(a.ranking().get(0).name(),"8815.2889");
+        graphResponse.set(events.replace("DECLINE","DECLINE_RATE"));
+        assertThat(service.verify(a.queryId(),"SEMANTIC").status()).isEqualTo("MISMATCH");
+        var b=ask("专业自行车店降额前三");
+        graphResponse.set("data:"+mapper.writeValueAsString(Map.of("eventType","FINAL_ANSWER","text",
+                mapper.writeValueAsString(Map.of("ranking",b.ranking()))))+"\n\n");
+        assertThat(service.verify(b.queryId(),"SEMANTIC").status()).isEqualTo("UNVERIFIED");
+        graphQuery.set(null);
+        for (var text:List.of("销售额增幅前三","降额环比前三","降额前三，基期至少1000")) {
+            var candidate=ask(text);
+            assertThatThrownBy(()->service.verify(candidate.queryId())).isInstanceOf(Problem.class);
+        }
+        try {
+            access.enter(new Actor("test","manager",Role.MANAGER,Channel.BIKE,true));
+            assertThatThrownBy(()->service.verify(a.queryId())).isInstanceOf(Problem.class)
+                    .hasMessageContaining("未绑定");
+        } finally { access.leave(); }
+        assertThat(graphQuery.get()).isNull();
     }
 
     @Test void missingFinalEventAndOutageFailClosed() {

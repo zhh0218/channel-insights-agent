@@ -1,18 +1,40 @@
-import {icon,esc,dashboard,assistant,names} from './view.js';
-import {panel,trace,evidence,edit,follow,history} from './panels.js';
+import {icon,esc,dashboard,assistant,names,writer} from './view.js';
+import {panel,trace,evidence,edit,follow,history,audit,identity} from './panels.js';
 
 const $=selector=>document.querySelector(selector);
 const root=$('#app'), dialog=$('#panel');
 let ws, current, turns=[], common=false, tab='drafts', busy=false, timer;
-const cache=new Map();
+
 const page=()=>['follow','history'].includes(location.hash.slice(1))?location.hash.slice(1):'overview';
 
 async function api(path,body,method=body?'POST':'GET') {
   const result=await fetch('/api'+path,{method,headers:body?{'Content-Type':'application/json'}:{},
     body:body?JSON.stringify(body):undefined});
   const data=await result.json().catch(()=>({}));
+  if(result.status===401) {
+    login(path==='/login'?'组织、账号或密码不正确。':'');
+    throw Error('请使用有效的组织账号登录。');
+  }
   if(!result.ok) throw Error(data.message||'服务返回异常，请刷新后重试。');
   return data;
+}
+
+function login(error='') {
+  if(dialog.open) dialog.close();
+  dialog.replaceChildren();
+  current=ws=null;
+  turns=[]; tab='drafts'; common=false;
+  document.body.classList.add('auth');
+  $('#role').textContent='';
+  $('#count').textContent='';
+  $('#mode').textContent='请登录';
+  root.innerHTML=`<form class="card login" id="login">
+    <img src="brand.svg" width="42" height="42" alt=""><h1>登录渠道经营工作台</h1>
+    <p>登录后可查看授权范围内的销售数据。</p>
+    <label>组织<input name="org" autocomplete="organization" maxlength="40" required></label>
+    <label>账号<input name="username" autocomplete="username" maxlength="40" required></label>
+    <label>密码<input type="password" name="password" autocomplete="current-password" required></label>
+    <p role="alert" class="red">${esc(error)}</p><button class="primary" type="submit">登录</button></form>`;
 }
 
 function notify(text) {
@@ -30,6 +52,7 @@ async function run(action) {
   try { await action(); }
   catch(error) {
     const text=error instanceof TypeError?'未能连接工作台，请检查本地服务。':error.message;
+    if($('#login')) { $('#login [role=alert]').textContent=text; return; }
     if(dialog.open) {
       dialog.querySelector('.alert')?.remove();
       dialog.querySelector('.panel-body')?.insertAdjacentHTML('afterbegin',`<p class="alert" role="alert">${esc(text)}</p>`);
@@ -46,19 +69,24 @@ function syncFilters() {
   if(!$('#channel')) return;
   const f=current.filters;
   $('#period').value=f.year+' Q'+f.quarter;
-  for(const name of ['channel','currency','limit']) if($('#'+name)) $('#'+name).value=f[name];
+  for(const name of ['channel','currency','limit','metric','basis','minBase']) if($('#'+name)) $('#'+name).value=f[name]??current.plan[name];
 }
 
 async function workspace() {
-  ws=await api('/workspace');
+  const data=await api('/workspace');
+  if(ws && JSON.stringify(ws.actor)!==JSON.stringify(data.actor)) {location.reload(); return;}
+  ws=data;
+  document.body.classList.remove('auth');
+  $('[data-page=follow]').hidden=!writer(ws);
+  $('#account').disabled=!ws.actor.authenticated;
+  $('#account').title=ws.actor.authenticated?'查看账号与退出':'本机单人演示';
   $('#mode').innerHTML=`<i></i>${ws.intentMode==='offline'?'离线演示':'模型接入'}`;
-  $('#role').textContent=ws.scope==='ALL'?'销售经理':names[ws.scope];
+  $('#role').textContent=ws.actor.authenticated?ws.actor.username+' · '+({MANAGER:'经理',SALES:'销售',ANALYST:'分析员'})[ws.actor.role]:ws.scope==='ALL'?'销售经理':names[ws.scope];
   $('#count').textContent=ws.drafts.filter(d=>d.status==='DRAFT').length||'';
 }
 
 async function snapshot(id) {
-  if(!cache.has(id)) cache.set(id,await api('/queries/'+id));
-  return cache.get(id);
+  return api('/queries/'+id);
 }
 
 async function restore(id) {
@@ -69,8 +97,7 @@ async function restore(id) {
     chain.unshift(a);
     next=a.previousId;
   }
-  const latest=chain.findLast(t=>t.summary);
-  if(latest) current=latest;
+  current=chain.findLast(t=>t.summary && t.plan);
   if(!current) current=await api('/query',{});
   turns=chain.length?chain:[current];
   common=false;
@@ -82,7 +109,7 @@ function render() {
     if(a.dataset.page===page()) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   });
-  if(page()==='follow') root.innerHTML=follow(ws,tab);
+  if(page()==='follow' && writer(ws)) root.innerHTML=follow(ws,tab);
   else if(page()==='history') root.innerHTML=history(ws);
   else {
     root.innerHTML=`<div class="layout">${dashboard(current,ws,common)}${assistant(current,ws,turns)}</div>`;
@@ -92,6 +119,7 @@ function render() {
 }
 
 function show(html) {
+  $('#toast').classList.remove('show');
   dialog.innerHTML=html;
   if(!dialog.open) dialog.showModal();
   dialog.scrollTo(0,0);
@@ -113,14 +141,15 @@ async function ask(payload,reset=false) {
   const last=turns.at(-1)??current;
   const previousId=reset?undefined:last?.queryId;
   const a=await api('/query',{previousId,...payload});
-  cache.set(a.queryId,a);
+  if(payload.previousId && payload.previousId!==previousId) await restore(payload.previousId);
   if(reset) {turns=[]; common=false;}
   turns=[...turns,a].slice(-12);
   if(a.summary) current=a;
   await workspace();
   render();
   if(a.status==='EXPLAIN') show(evidence(await api('/queries/'+a.queryId+'/evidence/'+a.focusKey),ws));
-  else if(a.status==='DRAFT') await prepare(a.queryId,a.focusKey);
+  else if(a.status==='DRAFT' && writer(ws)) await prepare(a.queryId,a.focusKey);
+  else if(a.status==='DRAFT') notify('当前账号是只读分析员，不能创建草稿。');
   else if(a.status==='CLARIFY') $('#assistant').scrollIntoView({block:'nearest'});
   else if(question || reset) window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -142,6 +171,21 @@ async function action(button) {
   const {act,id,key}=button.dataset;
   const qid=id||current?.queryId;
   switch(act) {
+    case 'account': return show(identity(ws.actor));
+    case 'audit': return show(audit(await api('/audit')));
+    case 'logout': await api('/logout',{}); login(); localStorage.setItem('channel.session',String(Date.now())); break;
+    case 'formula': {
+      const formula=button.closest('.decomp').querySelector('.formula');
+      formula.hidden=!formula.hidden;
+      button.setAttribute('aria-expanded',String(!formula.hidden));
+      break;
+    }
+    case 'replay': {
+      const check=await api('/queries/'+id+'/replay',{});
+      show(trace(await snapshot(id),ws,check));
+      $('#replayed')?.scrollIntoView({block:'center'});
+      break;
+    }
     case 'retry': return start();
     case 'close': return dialog.close();
     case 'jump': $('#assistant').scrollIntoView({behavior:'smooth'}); $('#message').focus({preventScroll:true}); break;
@@ -159,11 +203,12 @@ async function action(button) {
       $('.thread').scrollTop=scroll;
       break;
     }
-    case 'evidence': return show(evidence(await api('/queries/'+qid+'/evidence/'+key),ws));
+    case 'evidence': return ask({previousId:qid,resellerKey:Number(key)});
+    case 'inspect': return show(evidence(await api('/queries/'+qid+'/evidence/'+key),ws));
     case 'draft': return prepare(qid,Number(key));
     case 'edit': return show(edit(draft(id),ws));
     case 'verify': {
-      const result=await api('/queries/'+id+'/verify',{confirmed:true});
+      const result=await api('/queries/'+id+'/verify',{confirmed:true,mode:key});
       await workspace();
       show(trace(await snapshot(id),ws));
       notify(result.message);
@@ -194,6 +239,14 @@ document.addEventListener('click',event=>{
 document.addEventListener('submit',event=>{
   event.preventDefault();
   const form=event.target;
+  if(form.id==='login') return run(async()=>{
+    const input=Object.fromEntries(new FormData(form));
+    form.reset();
+    await api('/login',input);
+    localStorage.setItem('channel.session',String(Date.now()));
+    await start();
+  });
+  if(form.id==='threshold') return run(()=>ask({minBase:Number($('#minBase').value)}));
   if(form.id==='question') {
     const text=$('#message').value.trim();
     if(text) run(()=>ask({question:text}));
@@ -221,11 +274,12 @@ root.addEventListener('change',event=>{
   if(id==='period') {
     const [year,quarter]=value.split(' Q').map(Number);
     run(()=>ask({year,quarter}));
-  } else if(['limit','channel','currency'].includes(id)) run(()=>ask({[id]:id==='limit'?Number(value):value}));
+  } else if(['limit','channel','currency','basis','metric'].includes(id)) run(()=>ask({[id]:id==='limit'?Number(value):value}));
 });
 window.addEventListener('hashchange',()=>{
   if(dialog.open) dialog.close();
   render();
   window.scrollTo(0,0);
 });
+window.addEventListener('storage',ev=>{if(ev.key==='channel.session') location.reload()});
 run(start);

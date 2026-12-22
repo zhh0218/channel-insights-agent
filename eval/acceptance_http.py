@@ -32,13 +32,17 @@ def request(url, data=None, expected=200, method=None):
 
 
 @contextmanager
-def start(directory):
+def start(directory, accounts_file="", test_port=0, fixture_port=None):
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
+        sock.bind(("127.0.0.1", test_port or int(os.environ.get("TEST_PORT", "0"))))
         port = str(sock.getsockname()[1])
     env = os.environ.copy()
     env.update(PORT=port, STATE_DIR=str(directory), BIND_ADDRESS="127.0.0.1",
-               CHANNEL_SCOPE="ALL", INTENT_MODE="offline", DATAAGENT_URL="")
+               CHANNEL_SCOPE="ALL", INTENT_MODE="offline", DATAAGENT_URL="",
+               CHANNEL_ACCOUNTS_FILE=str(accounts_file), COOKIE_SECURE="false", SPRING_PROFILES_ACTIVE="")
+    if fixture_port:
+        env.update(INTENT_MODE="openai", OPENAI_BASE_URL=f"http://127.0.0.1:{int(fixture_port)}/v1",
+                   OPENAI_MODEL="recorded-proposals", OPENAI_API_KEY="", MODEL_JSON_SCHEMA="true")
     jar = ROOT / "target/channel-insights-agent.jar"
     if not jar.exists():
         raise RuntimeError("Package the application first with mvn clean verify")
@@ -95,7 +99,8 @@ def check_ranking(query):
 
 
 def run():
-    with tempfile.TemporaryDirectory() as tmp:
+    (ROOT / ".state").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ROOT / ".state") as tmp:
         with start(tmp) as base:
             api = base + "/api"
             def query(data):

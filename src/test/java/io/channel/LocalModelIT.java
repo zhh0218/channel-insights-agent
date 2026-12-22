@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
     "spring.datasource.url=jdbc:h2:mem:localModelIT;DB_CLOSE_DELAY=-1",
     "channel.intent-mode=openai", "channel.openai.key=",
-    "channel.openai.base-url=http://127.0.0.1:18183/v1", "channel.openai.model=local-qwen",
+    "channel.openai.base-url=http://127.0.0.1:${PILOT_MODEL_PORT:18183}/v1", "channel.openai.json-schema=true", "channel.openai.model=local-qwen",
     "channel.openai.timeout=120", "channel.scope=ALL", "channel.dataagent.base-url="
 })
 class LocalModelIT {

@@ -2,7 +2,7 @@
 
 这套练习从销售经理的一次决策开始。先用网页找出该联系的人，再回到销售明细判断证据是否足够。最后用调试器和测试解释，换渠道以后为什么会得到另一份名单。
 
-[运行项目](../README.md) · [接口调用](api.md) · [源码说明](implementation.md) · [本地验收](acceptance.md) · [面试训练](interview.md) · [本地模型](local-model.md) · [修改与发布](update.md)
+[运行项目](../README.md) · [接口调用](api.md) · [源码说明](implementation.md) · [本地验收](acceptance.md) · [面试训练](interview.md) · [本地模型](local-model.md) · [修改与发布](update.md) · [DataAgent 实验](dataagent-lab.md) · [试点与回滚](pilot.md)
 
 ## 第一课　把业务问题翻译成可验收的问题
 
@@ -78,7 +78,7 @@
 |2012 Q3|SO49122|6|12,684.4380|
 |2013 Q3|SO63130|7|3,869.1491|
 
-差额是 12,684.4380 − 3,869.1491 = **8,815.2889**，页面显示 8,815.29。订单数都为 1，行数多了一行，金额却下降。行数描述明细粒度，不能解释件数、单价或采购动机。下一步应按产品拆解数量与金额，结合促销、库存、采购周期和回访确认。样例数据能支持的结论到交易变化为止。
+差额是 12,684.4380 − 3,869.1491 = **8,815.2889**，页面显示 8,815.29。订单数都为 1，行数多了一行，金额却下降。行数描述明细粒度。证据面板还会显示总件数 27 → 23，件均金额 469.79 → 168.22 美元。下一步应按产品拆解数量与金额，结合促销、库存、采购周期和回访确认。样例数据能支持的结论到交易变化为止。
 
 ### 4. 在命令行独立复核
 
@@ -99,14 +99,29 @@ from export_showcase import aggregate
 from decimal import Decimal
 record = next(r for r in aggregate() if r["id"] == 531)
 for y, orders in enumerate(record["periods"], 2012):
-    for key, (units, lines) in orders.items():
-        print(y, key, lines, Decimal(units)/10000)
+    for key, (amount, lines, units) in orders.items():
+        print(y, key, lines, units, Decimal(amount)/10000)
 '@ | python -
 ```
 
+### 5. 订单没少，金额为什么会少
+
+回到全渠道榜单。工作台“171 家共同客户”只统计两期都有交易的客户。先抄下每列总数，遮住百分比自己算一次。
+
+|量|2012 Q3|2013 Q3|变化|
+|---|---:|---:|---:|
+|去重订单|171|171|0.00%|
+|销售件数|8,309|9,466|+13.92%|
+|每单金额|20,632.6749|19,254.8006|−6.68%|
+|每件平均金额|424.6224|347.8313|−18.08%|
+
+订单笔数按经销商和订单号去重，件数是逐行相加。一笔订单可以买多件。固定上期件均金额，新增的 1,157 件会带来 491,288.1015 美元的正贡献。实际净变动是 −235,616.5156，剩下 −726,904.6171 来自件均金额变化。点击“计算方法”核对。这种拆解依赖所选基准，不能把剩余项直接解释成降价。要进一步区分产品组合、折扣和单价，需要同一 SKU 的可比价格与折扣明细。
+
+现在试一次反证。问“订单笔数减少最多的前五家”。本例没有一家符合。只凭销售降额给出五个编号，恰好答错了管理者的问题。换个季度再试，空结果只能说明所选范围。
+
 ## 第四课　读懂为什么第二轮必须重新查询
 
-打开 [Queries.java](../src/main/java/io/channel/Queries.java) 的 `ask`。用户第一轮指定全渠道和前五，第二轮只说专业自行车店。服务先读取上一轮的参数快照，再合并本轮条件和服务端授权。模型解析只能提供候选字段，无权扩大数据范围。
+打开 [Queries.java](../src/main/java/io/channel/Queries.java) 的 `ask`。用户第一轮指定全渠道和前五，第二轮只说专业自行车店。服务先读取上一轮的参数快照，再由 [Planner](../src/main/java/io/channel/Planner.java) 合并本轮条件和服务端授权。模型解析只能提供候选字段，无权扩大数据范围。
 
 ```text
 第一轮   年 2013   季度 3   USD   BOTH   DECLINE   ALL    5
@@ -117,9 +132,9 @@ for y, orders in enumerate(record["periods"], 2012):
 
 打开 [dealers.sql](../src/main/resources/sql/dealers.sql) 与 [Analytics.java](../src/main/java/io/channel/Analytics.java)。按下面顺序看参数和中间结果。
 
-1. `params` 计算两个完整季度的日期边界并绑定币种、授权渠道。记录本期与上期的起止日。不要在 SQL 字符串里拼接用户问题。
+1. [Metric.compile](../src/main/java/io/channel/Metric.java) 计算两个完整季度的日期边界，`params` 绑定日期、币种、门槛及授权渠道。记录本期与上期的起止日。不要在 SQL 字符串里拼接用户问题。
 2. SQL 按经销商分组，分别对两个时间段求和、去重计订单数。交易资格按有订单判断，金额为零与没有订单在业务上可能不同。
-3. `Analytics.run` 先识别两期都交易且上期金额大于本期的客户，再截取前 N。注意用于排序的差值方向是上期减本期，经营同比的差值方向相反。
+3. `Analytics.run` 使用枚举选择的 SQL 表达式按正分降序取前 N。降额的差值方向是上期减本期，增额相反。计算百分比先检查基数，分值相同时用经销商编号排出稳定顺序。
 4. [months.sql](../src/main/resources/sql/months.sql) 形成月度走势。共同客户身份应由整个季度决定。若客户上年七月买、本年九月买，按各个月单独求交集会错误排除这家客户。
 5. `verify` 将三个月相加，对照季度汇总与上面的金额分解。`evidence` 又按明细还原选中客户的金额和订单数。任何一项不一致都应中止后续建议。
 
@@ -131,9 +146,19 @@ for y, orders in enumerate(record["periods"], 2012):
 |增值经销商|60|37|+8.76%|−7.98%|
 |仓储经销商|62|33|+22.10%|−4.98%|
 
+### 用三条分支检查是否会选错人
+
+1. 点击“新对话”，记下全渠道降额榜的第二名 594。点第二行，关闭证据抽屉，再问“就给这家安排回访”。核对草稿中原榜、第二名和 594 的订单。撤回，观察待办数量没有增加。
+2. 在新对话中按销售降幅重排。前两家 396 与 527 的降幅分别为 99.6795% 和 99.6761%，四舍五入到两位会看起来相同。先排序，最后展示。把上期金额门槛设为 10000，符合者从 96 家变成 55 家，第三位从 39 改为 252。汇总和拆解仍保留 171 家。
+3. 选择第二名，再切到专业自行车店。只说“给这家安排回访”应得到澄清。旧行在新名单中可能已经不存在。打开“口径”，看 `focus` 的名次和客户是否已经清空。试着改问“请给第二名安排回访”，新榜有该行才可能起草。
+
+### 对照原表
+
+在隔离的离线全渠道实例上运行 `python eval/semantic_matrix.py --port 8082 --quick`，先看默认季度和币种，再去掉 `--quick`。打开 [gold_sales.py](../eval/gold_sales.py)，跟踪金额万分位整数、订单号集合和有理数分值。它验证结构化参数的数值。再运行 `python eval/dialogue.py --port 8082 --repeats 2 --out .state/practice.json`，这一组检查自然语言、客户选择和实际草稿。真实模型的提议与规则覆盖见[逐题记录](local-runs.json)。
+
 ## 第五课　权限、模型与数据一致性
 
-[SalesView.java](../src/main/java/io/channel/SalesView.java) 从固定样例加载交易事实，给分析用户授予视图读取能力。查询历史、回访草稿、核验记录和 CRM 任务保存在另一套文件数据库里。[Access.java](../src/main/java/io/channel/Access.java) 把当前工作区的授权范围加到查询上。单一工作区模拟一种角色，不提供企业统一登录或完整多租户系统。
+[SalesView.java](../src/main/java/io/channel/SalesView.java) 从固定样例加载交易事实，给分析用户授予视图读取能力。查询历史、回访草稿、核验记录和 CRM 任务保存在另一套文件数据库里。[Access.java](../src/main/java/io/channel/Access.java) 把当前工作区的授权范围加到查询上。默认单人演示。启用[多账号模式](api.md#组织和账号)后，状态按组织、用户名和渠道授权隔离。各组织仍共用微软公开样例。真实租户还需要在数据源层隔离。
 
 新开 PowerShell 做授权练习，使用独立端口和状态目录。该终端结束后这些环境变量随之消失。
 
@@ -154,7 +179,9 @@ try { Invoke-RestMethod -Uri $uri -Method Post -ContentType application/json -Bo
 catch { [int]$_.Exception.Response.StatusCode }
 ```
 
-再读 [IntentClient.java](../src/main/java/io/channel/IntentClient.java) 和 [DataAgent.java](../src/main/java/io/channel/DataAgent.java)。前者将自然语言转成受约束的动作、渠道、条数。看 `intent.provider`、模型、耗时、用量和告警，区分实际推理与规则回退。后者是可选独立校验接口，它比较外部分析服务返回的客户顺序和两期金额。不能把本机规则查询或模拟接口测试称作已经部署完整 DataAgent 平台。
+再读 [IntentClient.java](../src/main/java/io/channel/IntentClient.java) 和 [DataAgent.java](../src/main/java/io/channel/DataAgent.java)。前者提议动作、渠道、条数、指标、基期和名次。看 `intent.provider`、模型、耗时、用量和告警，区分实际推理与规则回退。后者是可选独立校验接口，它比较外部分析服务返回的客户顺序和两期金额。[实际联调](dataagent-lab.md)跑通了 BIKE 的 RESULT 结果对照。独立读取原始问题的 SEMANTIC 目前只有协议测试。两条链路若都使用同一份已合并条件，即使数字对上，也可能一起算错了问题。
+
+**练习权限边界。** 运行 `python eval/accounts_http.py`。在 [Accounts](../src/main/java/io/channel/Accounts.java) 观察文件校验和登录，在 [SessionGuard](../src/main/java/io/channel/SessionGuard.java) 看身份如何绑定到请求，再到 [Store](../src/main/java/io/channel/Store.java) 搜索 `workspace=?`。销售可编辑自己的草稿，分析员不可写。经理可以看本组织审计，不能直接打开同事的草稿。自动测试复用了同名不同组织、同渠道不同用户，还在重启后将原销售改为分析员。解释为什么不能靠隐藏按钮控制权限。
 
 如果评审问“为什么还要写 SQL”，可以演示口径漂移的后果。模型很容易把同比理解成环比，把降额写成降幅，或者忘记两期共同客户。高频固定指标走可复核查询，探索性分析需要明确授权、资源限制、交叉核验和人工复核。两者应服务于同一个业务口径。
 
@@ -190,7 +217,7 @@ python eval\acceptance_http.py
 
 ## 第七课　针对岗位做一次二次开发
 
-**业务分析练习。** 独立新增“按降幅”排序。先定义上期为零时如何处理、极小基数是否加门槛、同值如何稳定排序、界面如何说明。修改参数类型、条件校验、排序和测试。取同一渠道对比两榜，说明大客户保收入和小客户早预警为何需要不同优先级。
+**业务分析练习。** 先独立计算件数减少榜，再尝试新增这个指标。确定按件还是按订单，处理同分与无数据。从 [Metric](../src/main/java/io/channel/Metric.java)、[Planner](../src/main/java/io/channel/Planner.java)、独立金标准、前端标签和自然语言回归五处检查。改动完成前，该问题应触发澄清。
 
 **云售前练习。** 画出企业用户、统一认证、应用、只读数据源、模型服务、CRM 和日志的边界。问清是否允许交易明细出域。若不允许，模型只收问题和必要语义，应用在内网计算金额并用模板解释。将计算、数据库、模型、日志和网络账单按同一期间汇总，再除以经过核验的有效查询数。
 

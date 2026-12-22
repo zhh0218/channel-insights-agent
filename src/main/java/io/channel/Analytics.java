@@ -33,16 +33,17 @@ class Analytics {
         return new ClassPathResource("sql/" + file + ".sql").getContentAsString(StandardCharsets.UTF_8);
     }
 
-    private Map<String, Object> params(Filters f) {
+    private Map<String, Object> params(Plan plan) {
+        var f=plan.filters();
         access.check(f);
-        var start = LocalDate.of(f.year(), f.firstMonth(), 1);
-        var end = start.plusMonths(3).minusDays(1);
         List<Channel> channels = f.channel() == Channel.ALL ? access.allowed() : List.of(f.channel());
         var p = new HashMap<String, Object>();
-        p.put("start", dayKey(start));
-        p.put("finish", dayKey(end));
-        p.put("prior", dayKey(start.minusYears(1)));
-        p.put("priorEnd", dayKey(end.minusYears(1)));
+        p.put("start", dayKey(plan.start()));
+        p.put("finish", dayKey(plan.end()));
+        p.put("prior", dayKey(plan.priorStart()));
+        p.put("priorEnd", dayKey(plan.priorEnd()));
+        p.put("firstMonth", f.firstMonth());
+        p.put("minBase", plan.minBase());
         p.put("channels", channels.stream().map(Enum::name).toList());
         p.put("currency", f.currency());
         return p;
@@ -58,20 +59,29 @@ class Analytics {
     }
 
     Report run(Filters f) {
-        var args = params(f);
+        return run(Metric.parse(f.sort()).compile(f,Basis.YOY,ZERO));
+    }
+
+    Report run(Plan plan) {
+        Filters f=plan.filters();
+        Metric metric=plan.metric();
+        var args = params(plan);
         var totals = new Totals();
-        db.query(dealersSql, args, rs -> {
+        db.query(metric.sql(dealersSql), args, rs -> {
             var old = rs.getBigDecimal("old_amount");
             var now = rs.getBigDecimal("new_amount");
             int oldOrders = rs.getInt("old_orders"), newOrders = rs.getInt("new_orders");
-            totals.add(rs.getInt("lines"), oldOrders, newOrders, old, now);
-            if (oldOrders > 0 && newOrders > 0 && old.compareTo(now) > 0) {
-                totals.declining++;
-                if (totals.declining <= f.limit()) {
-                    totals.top.add(new Ranked(totals.declining, rs.getInt("dealer"), rs.getString("dealer_name"),
-                        Channel.valueOf(rs.getString("channel")), old, now, old.subtract(now), yoy(old, now),
-                        oldOrders, newOrders));
-                }
+            int oldUnits=rs.getInt("old_units"), newUnits=rs.getInt("new_units");
+            totals.add(rs.getInt("lines"), oldOrders, newOrders, oldUnits, newUnits, old, now);
+            var computed=rs.getBigDecimal("rank_score");
+            if (metric.rate() && oldOrders>0 && newOrders>0 && old.signum()==0) totals.excludedZeroBase++;
+            if (computed != null && computed.signum()>0 && ++totals.eligible <= f.limit()) {
+                BigDecimal score=metric.score(old,now,oldOrders,newOrders);
+                if (score==null || computed.setScale(score.scale(), RoundingMode.HALF_UP).compareTo(score)!=0)
+                    throw Problem.mismatch();
+                totals.top.add(new Ranked(totals.eligible, rs.getInt("dealer"), rs.getString("dealer_name"),
+                    Channel.valueOf(rs.getString("channel")), old, now, old.subtract(now), yoy(old, now),
+                    oldOrders, newOrders, oldUnits, newUnits, score));
             }
         });
         // Independent window aggregation ties the visible chart to the cohort even in sparse months.
@@ -87,7 +97,8 @@ class Analytics {
         var summary = totals.summary();
         var monthly = List.copyOf(months.values());
         verify(summary, monthly);
-        return new Report(summary, List.copyOf(totals.top), monthly);
+        return new Report(summary, List.copyOf(totals.top), monthly, attribution(totals.oldOrders, totals.newOrders,
+                totals.oldUnits, totals.newUnits, totals.commonPrevious, totals.commonCurrent), totals.eligible, totals.excludedZeroBase);
     }
 
     static void verify(Summary s, List<Month> monthly) {
@@ -103,37 +114,70 @@ class Analytics {
     }
 
     void recheck(Answer a) {
-        var live = run(a.filters());
-        if (!live.summary().equals(a.summary()) || !live.ranking().equals(a.ranking())
-            || !live.monthly().equals(a.monthly())) throw Problem.mismatch();
+        if (a.plan()==null || a.trace()==null || !SalesView.TSV_SHA256.equals(a.trace().dataset())) throw Problem.mismatch();
+        var expected=Metric.parse(a.filters().sort()).compile(a.filters(),a.plan().basis(),a.plan().minBase());
+        if (!expected.equals(a.plan())) throw Problem.mismatch();
+        if (!matches(a,run(expected))) throw Problem.mismatch();
+    }
+
+    static boolean matches(Answer a, Report live) {
+        return live.summary().equals(a.summary()) && live.ranking().equals(a.ranking()) &&
+               live.monthly().equals(a.monthly()) && live.attribution().equals(a.attribution()) &&
+               live.eligibleCount()==a.eligibleCount() && live.excludedZeroBase()==a.excludedZeroBase();
     }
 
     Evidence evidence(Answer a, int key) {
-        var args = params(a.filters());
-        var row = a.ranking().stream().filter(r -> r.resellerKey() == key).findFirst().orElseThrow(Problem::missing);
+        if (a.plan()==null) throw Problem.conflict("旧版快照需按当前指标重新查询。");
+        if (a.focusKey()!=null && a.focusKey()!=key) throw Problem.conflict("客户与本轮焦点不一致，请明确重新选择。");
+        var args = params(a.plan());
+        var r = a.ranking().stream().filter(row -> row.resellerKey() == key).findFirst().orElseThrow(Problem::missing);
         args.put("dealer", key);
         var lines = db.query(evidenceSql, args, (rs, n) -> new Line(
             LocalDate.parse(rs.getString(1), DateTimeFormatter.BASIC_ISO_DATE), rs.getString(2),
             rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getBigDecimal(6)));
-        checkPeriod(lines, a.filters().year() - 1, row.previous(), row.previousOrders());
-        checkPeriod(lines, a.filters().year(), row.current(), row.currentOrders());
-        if (!row.decline().equals(row.previous().subtract(row.current()))) throw Problem.mismatch();
-        return new Evidence(a.queryId(), row, a.filters(), lines, "AdventureWorksDW · FactResellerSales",
-                SalesView.TSV_SHA256, true);
+        checkPeriod(lines, a.plan().priorStart(), r.previous(), r.previousOrders(), r.previousUnits());
+        checkPeriod(lines, a.plan().start(), r.current(), r.currentOrders(), r.currentUnits());
+        var score=a.plan().metric().score(r.previous(),r.current(),r.previousOrders(),r.currentOrders());
+        if (!r.decline().equals(r.previous().subtract(r.current())) || !r.score().equals(score)) throw Problem.mismatch();
+        return new Evidence(a.queryId(), r, a.filters(), lines, "AdventureWorksDW · FactResellerSales",
+                SalesView.TSV_SHA256, true, attribution(r.previousOrders(), r.currentOrders(), r.previousUnits(),
+                r.currentUnits(), r.previous(), r.current()), a.plan());
     }
 
-    private void checkPeriod(List<Line> lines, int year, BigDecimal amount, int orders) {
-        var period = lines.stream().filter(l -> l.date().getYear() == year).toList();
+    private void checkPeriod(List<Line> lines, LocalDate start, BigDecimal amount, int orders, int units) {
+        var period = lines.stream().filter(l -> !l.date().isBefore(start) && l.date().isBefore(start.plusMonths(3))).toList();
         if (period.isEmpty() || period.stream().map(Line::amount).reduce(ZERO, BigDecimal::add).compareTo(amount) != 0
-            || period.stream().map(Line::orderId).distinct().count() != orders) throw Problem.mismatch();
+            || period.stream().map(Line::orderId).distinct().count() != orders
+            || period.stream().mapToInt(Line::units).sum()!=units) throw Problem.mismatch();
+    }
+
+    private static BigDecimal average(BigDecimal sum,int count,int scale) {
+        return count==0 ? null : sum.divide(BigDecimal.valueOf(count),scale,RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal averageChange(BigDecimal a,int n,BigDecimal b,int m) {
+        if(n==0 || m==0) return null;
+        return yoy(a.multiply(BigDecimal.valueOf(m)),b.multiply(BigDecimal.valueOf(n)));
+    }
+
+    // Sequential decomposition: quantity at prior blended unit value, then the remaining value/mix effect.
+    static Attribution attribution(int ordersA,int ordersB,int unitsA,int unitsB,BigDecimal a,BigDecimal b) {
+        var previous=new Volume(ordersA,unitsA,a,average(a,ordersA,4),average(a,unitsA,4));
+        var current=new Volume(ordersB,unitsB,b,average(b,ordersB,4),average(b,unitsB,4));
+        var volume=average(a.multiply(BigDecimal.valueOf(unitsB-unitsA)),unitsA,4);
+        var change=b.subtract(a);
+        return new Attribution(previous,current,yoy(BigDecimal.valueOf(ordersA),BigDecimal.valueOf(ordersB)),
+            yoy(BigDecimal.valueOf(unitsA),BigDecimal.valueOf(unitsB)),averageChange(a,ordersA,b,ordersB),
+            averageChange(a,unitsA,b,unitsB),volume,volume==null?null:change.subtract(volume),change);
     }
 
     private static final class Totals {
-        int lines, previousCount, currentCount, both, declining;
+        int lines, previousCount, currentCount, both, declining, eligible, excludedZeroBase;
+        int oldOrders, newOrders, oldUnits, newUnits;
         BigDecimal previous = ZERO, current = ZERO, commonPrevious = ZERO, commonCurrent = ZERO;
         final List<Ranked> top = new ArrayList<>();
 
-        void add(int count, int before, int after, BigDecimal old, BigDecimal now) {
+        void add(int count, int before, int after, int unitsA, int unitsB, BigDecimal old, BigDecimal now) {
             lines += count;
             if (before > 0) previousCount++;
             if (after > 0) currentCount++;
@@ -141,6 +185,11 @@ class Analytics {
             current = current.add(now);
             if (before > 0 && after > 0) {
                 both++;
+                if(old.compareTo(now)>0) declining++;
+                oldOrders+=before;
+                newOrders+=after;
+                oldUnits+=unitsA;
+                newUnits+=unitsB;
                 commonPrevious = commonPrevious.add(old);
                 commonCurrent = commonCurrent.add(now);
             }

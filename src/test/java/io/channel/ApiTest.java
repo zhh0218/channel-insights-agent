@@ -39,6 +39,95 @@ class ApiTest {
 
     JsonNode query(Object data) throws Exception { return call(post("/api/query"), data, 200); }
 
+    @Test void unsupportedMeasuresMustNotBecomeSalesRankings() throws Exception {
+        var list=query(Map.of("question","两期客户销售增幅前五"));
+        for(var t:List.of("按每单成本降幅排前三位","退货率增加最多的是谁","哪两家满意度降得最多",
+                "履约率下降幅度最大的四家","销售费用同比增加的前两家","回款周期排名","列出投诉数量增长前四",
+                "按订单笔数的增幅排前三","按订单数增长率排名","按单量跌幅列前三","件数减少榜",
+                "按交货时长下降排名","华北区域增额前五","收款金额减少前三","增长和下降各五家",
+                "给#167、#594安排回访","同时给两个编号 167 和 594 安排回访","先给第一个和第三个安排回访","切到增值经销商，就给这家回访")) {
+            var result=query(Map.of("previousId",list.path("queryId").asText(),"question",t));
+            assertThat(result.get("status").asText()).as(t).isEqualTo("CLARIFY");
+            assertThat(result.path("ranking").size()).isZero();
+            assertThat(result.path("focusKey").isNull()).isTrue();
+            assertThat(result.get("plan")).isEqualTo(list.get("plan"));
+        }
+    }
+
+    @Test void scoreAndUnitsChangeIndependentlyOfSalesTotals() throws Exception {
+        var sales=query(Map.of("question","同比销售降额前五"));
+        String id=sales.get("queryId").asText();
+        var rate=query(Map.of("previousId",id,"question","换成相对降幅，前五个"));
+        var growth=query(Map.of("previousId",id,"metric","GROWTH"));
+        var orders=query(Map.of("previousId",id,"question","订单笔数变少的前五位"));
+        assertThat(rate.at("/ranking/0/resellerKey").asInt()).isEqualTo(396);
+        assertThat(rate.at("/plan/unit").asText()).isEqualTo("%");
+        assertThat(growth.at("/ranking/0/resellerKey").asInt()).isEqualTo(491);
+        assertThat(growth.at("/ranking/0/score").asDouble()).isPositive();
+        assertThat(orders.at("/plan/metric").asText()).isEqualTo("ORDER_DECLINE");
+        assertThat(orders.get("eligibleCount").intValue()).isZero();
+        assertThat(orders.get("ranking").size()).isZero();
+        assertThat(orders.get("summary")).isEqualTo(sales.get("summary"));
+        var v=orders.get("attribution");
+        assertThat(v.at("/previous/orders").asInt()).isEqualTo(171);
+        assertThat(v.at("/current/orders").asInt()).isEqualTo(171);
+        assertThat(v.at("/previous/units").asInt()).isEqualTo(8309);
+        assertThat(v.at("/current/units").asInt()).isEqualTo(9466);
+        assertThat(v.at("/perUnitPct").asDouble()).isEqualTo(-18.08);
+        assertThat(v.at("/unitsPct").asDouble()).isEqualTo(13.92);
+        var restricted=query(Map.of("previousId",rate.get("queryId").asText(),"question","上期金额至少1万"));
+        assertThat(restricted.at("/plan/minBase").asDouble()).isEqualTo(10000);
+        assertThat(restricted.at("/plan/metric").asText()).isEqualTo("DECLINE_RATE");
+        for (var row:restricted.get("ranking")) assertThat(row.path("previous").asDouble()).isGreaterThanOrEqualTo(10000);
+        assertThat(query(Map.of("question","不是降额，按增额排前三")).at("/plan/metric").asText()).isEqualTo("GROWTH");
+        assertThat(query(Map.of("question","上期金额至少五千")).at("/plan/minBase").asInt()).isEqualTo(5000);
+        assertThat(Metric.DECLINE_RATE.score(java.math.BigDecimal.ZERO,java.math.BigDecimal.ONE,0,1)).isNull();
+    }
+
+    @Test void previousQuarterRollsOverAndOriginalFocusIsNotReused() throws Exception {
+        var a=query(Map.of("question","2013年第一季度环比销售降额前三"));
+        assertThat(a.at("/plan/priorStart").asText()).isEqualTo("2012-10-01");
+        assertThat(a.at("/plan/priorEnd").asText()).isEqualTo("2012-12-31");
+        var b=query(Map.of("previousId",a.path("queryId").asText(),"question","上一季度"));
+        var next=query(Map.of("previousId",b.path("queryId").asText(),"question","下一个季度环比"));
+        assertThat(next.at("/plan/start").asText()).isEqualTo("2013-01-01");
+        assertThat(b.at("/plan/start").asText()).isEqualTo("2012-10-01");
+        assertThat(b.at("/plan/basis").asText()).isEqualTo("QOQ");
+        assertThat(b.at("/plan/priorStart").asText()).isEqualTo("2012-07-01");
+        call(post("/api/query"),Map.of("metric","GROWTH","sort","DECLINE"),400);
+        call(post("/api/query"),Map.of("minBase",-1),400);
+    }
+
+    @Test void selectThenReferByPronounAndReplayWithoutWriting() throws Exception {
+        var a=query(Map.of("channel","BIKE"));
+        var id=a.get("queryId").asText();
+        int second=a.at("/ranking/1/resellerKey").asInt(),first=a.at("/ranking/0/resellerKey").asInt();
+        var b=query(Map.of("previousId",id,"rank",2));
+        var focus=b.path("queryId").asText();
+        var d=query(Map.of("previousId",focus,"question","给这家准备回访"));
+        var target=d.get("queryId").asText();
+        assertThat(d.path("focusKey").asInt()).isEqualTo(second);
+        assertThat(d.at("/focus/listId").asText()).isEqualTo(id);
+        assertThat(d.at("/focus/source").asText()).isEqualTo("PARENT_FOCUS");
+        var changed=query(Map.of("previousId",focus,"metric","DECLINE_RATE"));
+        assertThat(changed.path("focusKey").isNull()).isTrue();
+        for(var parent:List.of(id,changed.get("queryId").asText())) {
+            var ambiguous=query(Map.of("previousId",parent,"question","看下这家的订单"));
+            assertThat(ambiguous.path("status").asText()).isEqualTo("CLARIFY");
+        }
+        assertThat(query(Map.of("previousId",id,"rank",2,"resellerKey",first)).get("status").asText()).isEqualTo("CLARIFY");
+        call(get("/api/queries/"+target+"/evidence/"+first),null,409);
+        call(post("/api/drafts"),Map.of("queryId",target,"resellerKey",first),409);
+        var count=store.drafts().size();
+        var replay=call(post("/api/queries/"+target+"/replay"),Map.of(),200);
+        for(var k:List.of("planMatched","focusMatched","resultMatched","datasetMatched"))
+            assertThat(replay.get(k).asBoolean()).isTrue();
+        assertThat(store.drafts()).hasSize(count);
+        var draft=call(post("/api/drafts"),Map.of("queryId",target,"resellerKey",second),200);
+        assertThat(draft.at("/binding/rank").asInt()).isEqualTo(2);
+        assertThat(draft.at("/binding/orders").size()).isPositive();
+    }
+
     @Test void twoTurnsAndDrillDown() throws Exception {
         var a = query(Map.of("question","全渠道按减少金额排前五"));
         assertThat(a.at("/ranking/0/resellerKey").asInt()).isEqualTo(167);
@@ -87,7 +176,7 @@ class ApiTest {
         }
         call(post("/api/query"), Map.of("previousId","unknown"),404);
         assertThat(query(Map.of("question","只看便利店")).get("status").asText()).isEqualTo("CLARIFY");
-        assertThat(query(Map.of("question","按降幅排名")).get("status").asText()).isEqualTo("CLARIFY");
+        assertThat(query(Map.of("question","按降幅排名")).at("/plan/metric").asText()).isEqualTo("DECLINE_RATE");
         var q = query(Map.of("question","老客户怎么样？"));
         call(post("/api/drafts"),Map.of("queryId",q.get("queryId").asText(),"resellerKey",531),400);
     }

@@ -26,7 +26,8 @@ class FollowUps {
         var r = evidence.customer();
         var draft = new Draft(Store.id(), input.queryId(), r.resellerKey(), r.name(), r.channel(),
             evidence.filters().currency(), r.decline(), "", null,
-            "两期均有下单。想了解近期补货节奏是否有调整，哪些品类的库存仍充足？", 1, "DRAFT", clock.instant(), null);
+            evidence.plan().metric().up()?"本期有哪些产品或补货策略带来了增长？哪些经验可以延续？":
+            "两期均有下单。近期补货节奏和产品组合有哪些调整？", 1, "DRAFT", clock.instant(), null, binding(evidence));
         store.add(draft);
         return draft;
     }
@@ -40,7 +41,7 @@ class FollowUps {
         }
         var saved = new Draft(old.id(), old.queryId(), old.resellerKey(), old.name(), old.channel(),
                 old.currency(), old.decline(), owner, input.dueDate(), note, old.version() + 1,
-                "DRAFT", clock.instant(), null);
+                "DRAFT", clock.instant(), null, old.binding());
         store.save(saved);
         return saved;
     }
@@ -62,28 +63,44 @@ class FollowUps {
             throw Problem.bad("请先填写负责人、有效到期日和回访问题，再保存草稿。");
         }
         var live = checked(d.queryId(), d.resellerKey());
-        if (!live.customer().name().equals(d.name()) || !live.customer().decline().equals(d.decline())
+        if (!binding(live).equals(d.binding()) || !live.customer().name().equals(d.name()) || !live.customer().decline().equals(d.decline())
                 || live.customer().channel() != d.channel() || !live.filters().currency().equals(d.currency())) {
             throw Problem.mismatch();
         }
         var task = new Task(Store.id(), id, d.queryId(), d.resellerKey(), d.name(), d.owner(), d.dueDate(),
-                d.note(), d.version(), clock.instant());
+                d.note(), d.version(), clock.instant(), d.binding());
         store.add(task);
         store.save(transition(d, "SUBMITTED", d.version(), task.id()));
         return task;
+    }
+
+    private Binding binding(Evidence evidence) {
+        var a=store.answer(evidence.queryId());
+        var r=evidence.customer();
+        return new Binding(a.focus().listId(),a.focus().originalQuestion(),a.question(),a.plan().metric(),
+            r.rank(),r.score(),r.previous(),r.current(),evidence.lines().stream().map(Line::orderId).distinct().toList(),
+            evidence.checksum());
     }
 
     private Evidence checked(String queryId, int key) {
         store.ensureTrusted(queryId);
         var a = store.answer(queryId);
         if (a.summary() == null) throw Problem.bad("请先完成销售查询。");
+        if(a.focus()==null || a.trace()==null) throw Problem.conflict("请重新查询以绑定新版交易证据。");
+        if(!a.focus().listId().equals(a.queryId())) {
+            store.ensureTrusted(a.focus().listId());
+            var origin=store.answer(a.focus().listId());
+            if (!origin.ranking().equals(a.ranking()) || !origin.plan().equals(a.plan())) throw Problem.mismatch();
+        }
+        if(a.focusKey()!=null && (a.focusKey()!=key || !a.focusKey().equals(a.focus().resellerKey())))
+            throw Problem.conflict("指定客户与本轮焦点不匹配。");
         analytics.recheck(a);
         return analytics.evidence(a, key);
     }
 
     private Draft transition(Draft old, String status, int version, String taskId) {
         return new Draft(old.id(), old.queryId(), old.resellerKey(), old.name(), old.channel(), old.currency(),
-                old.decline(), old.owner(), old.dueDate(), old.note(), version, status, clock.instant(), taskId);
+                old.decline(), old.owner(), old.dueDate(), old.note(), version, status, clock.instant(), taskId, old.binding());
     }
 
     private Draft editable(String id, int version) {

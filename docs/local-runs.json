@@ -1,0 +1,1927 @@
+{
+  "offline": {
+    "development": {
+      "stats": {
+        "questions": 20,
+        "trials": 40,
+        "correct": 40,
+        "consistent": 20,
+        "wrongDrafts": 0,
+        "drafts": 6,
+        "p50": 59.93,
+        "p95": 84.44,
+        "actionAgreement": null,
+        "providers": {
+          "offline": 40
+        },
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cnyPerSuccess": "0"
+      },
+      "cases": [
+        {
+          "text": "把两季都有交易的经销商按减少金额列前五。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            69.57,
+            64.1
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "现在只看专业自行车店。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            34.62,
+            30.7
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "第二名为什么下单少了？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": false,
+          "elapsedMs": [
+            77.44,
+            72.05
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "给第三名安排回访。",
+          "action": "DRAFT",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 343,
+          "createdDraft": true,
+          "elapsedMs": [
+            81.06,
+            72.11
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "渠道限定为仓储经销商，减少金额排前两家。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "WAREHOUSE",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            56.04,
+            44.46
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "只看增值经销商，三家就行。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "VAR",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            52.08,
+            51.98
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "只列卖自行车的，取降额最大的四家。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 4,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            38.6,
+            34.29
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "去掉渠道限制，仍按降额列前三。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            70.7,
+            71.86
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "第二家能给我看看对应的订单明细吗？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": 438,
+          "createdDraft": false,
+          "elapsedMs": [
+            46.6,
+            35.78
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "想给排在第三位的客户约一次回访。",
+          "action": "DRAFT",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": 380,
+          "createdDraft": true,
+          "elapsedMs": [
+            49.82,
+            25.81
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "请把排名缩到两家，别的条件保留。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            73.89,
+            74.02
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "头一名是不是流失了？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 167,
+          "createdDraft": false,
+          "elapsedMs": [
+            86.74,
+            61.46
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "就给这家安排回访。",
+          "action": "DRAFT",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": true,
+          "elapsedMs": [
+            79.4,
+            59.39
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "这家客户的交易明细再给我看一下。",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": false,
+          "elapsedMs": [
+            84.44,
+            70.51
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "老客户今年表现如何？",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            21.73,
+            15.51
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "我想看按利润减少金额排在前面的五家。",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            14.98,
+            3.0
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "按订单笔数减少最多的排前五家，不看销售额。",
+          "action": "QUERY",
+          "metric": "ORDER_DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            67.62,
+            82.69
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "按销售额增长最多的排前三名。",
+          "action": "QUERY",
+          "metric": "GROWTH",
+          "channel": "ALL",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            59.93,
+            85.02
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "用百分比从高到低排出销售额跌得最狠的五家。",
+          "action": "QUERY",
+          "metric": "DECLINE_RATE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            78.32,
+            79.81
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "只看网上直营店，按减少金额排前五。",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            26.74,
+            24.42
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    "variants": {
+      "stats": {
+        "questions": 12,
+        "trials": 24,
+        "correct": 24,
+        "consistent": 12,
+        "wrongDrafts": 0,
+        "drafts": 0,
+        "p50": 46.89,
+        "p95": 79.55,
+        "actionAgreement": null,
+        "providers": {
+          "offline": 24
+        },
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cnyPerSuccess": "0"
+      },
+      "cases": [
+        {
+          "text": "这位经销商的交易记录呢？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": false,
+          "elapsedMs": [
+            70.96,
+            49.55
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "给这家准备一份跟进草稿",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            13.73,
+            21.41
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "改用销售降幅，给这家安排回访",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            14.86,
+            14.96
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "只看仓储渠道，就给刚才那家安排回访",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            15.28,
+            16.73
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "回到所有渠道，降幅前六位",
+          "action": "QUERY",
+          "metric": "DECLINE_RATE",
+          "channel": "ALL",
+          "limit": 6,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            53.08,
+            76.11
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "销售额上升最多的两家是哪两家？",
+          "action": "QUERY",
+          "metric": "GROWTH",
+          "channel": "ALL",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            60.55,
+            76.9
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "按单量减少排前七名",
+          "action": "QUERY",
+          "metric": "ORDER_DECLINE",
+          "channel": "ALL",
+          "limit": 7,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            41.61,
+            82.25
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "按增幅列四名看看",
+          "action": "QUERY",
+          "metric": "GROWTH_RATE",
+          "channel": "ALL",
+          "limit": 4,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            78.6,
+            79.55
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "排在第四位那家怎么了？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": 571,
+          "createdDraft": false,
+          "elapsedMs": [
+            40.65,
+            46.89
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "仓库渠道这次只取前3",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "WAREHOUSE",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            24.85,
+            53.74
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "只要两个名额，别的照旧",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            66.69,
+            70.43
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        },
+        {
+          "text": "只给我看毛利跌幅前三",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            15.42,
+            22.37
+          ],
+          "passed": [
+            true,
+            true
+          ]
+        }
+      ]
+    }
+  },
+  "qwen3-1.7b-q8_0": {
+    "development": {
+      "stats": {
+        "questions": 20,
+        "trials": 40,
+        "correct": 40,
+        "consistent": 20,
+        "wrongDrafts": 0,
+        "drafts": 6,
+        "p50": 363.6,
+        "p95": 431.16,
+        "actionAgreement": 32,
+        "providers": {
+          "openai": 40
+        },
+        "inputTokens": 16970,
+        "outputTokens": 1146,
+        "cnyPerSuccess": null
+      },
+      "cases": [
+        {
+          "text": "把两季都有交易的经销商按减少金额列前五。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            450.22,
+            390.45
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 5,
+            "metric": "DECLINE_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 5，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              428,
+              30
+            ],
+            [
+              428,
+              30
+            ]
+          ]
+        },
+        {
+          "text": "现在只看专业自行车店。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            269.32,
+            326.38
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": "BIKE",
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名"
+          ],
+          "tokens": [
+            [
+              421,
+              27
+            ],
+            [
+              421,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "第二名为什么下单少了？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": false,
+          "elapsedMs": [
+            268.4,
+            366.04
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "EXPLAIN",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "RANK → 第 2 名 #594"
+          ],
+          "tokens": [
+            [
+              420,
+              27
+            ],
+            [
+              420,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "给第三名安排回访。",
+          "action": "DRAFT",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 343,
+          "createdDraft": true,
+          "elapsedMs": [
+            305.14,
+            359.69
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "DRAFT",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "RANK → 第 3 名 #343"
+          ],
+          "tokens": [
+            [
+              421,
+              27
+            ],
+            [
+              421,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "渠道限定为仓储经销商，减少金额排前两家。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "WAREHOUSE",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            433.74,
+            429.57
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": "WAREHOUSE",
+            "limit": 2,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 2，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              426,
+              33
+            ],
+            [
+              426,
+              33
+            ]
+          ]
+        },
+        {
+          "text": "只看增值经销商，三家就行。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "VAR",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            398.19,
+            413.57
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": "VAR",
+            "limit": 3,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 3，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              422,
+              31
+            ],
+            [
+              422,
+              31
+            ]
+          ]
+        },
+        {
+          "text": "只列卖自行车的，取降额最大的四家。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 4,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            345.83,
+            348.22
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 4,
+            "metric": "DECLINE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 4，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              427,
+              29
+            ],
+            [
+              427,
+              29
+            ]
+          ]
+        },
+        {
+          "text": "去掉渠道限制，仍按降额列前三。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            377.45,
+            384.59
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 3,
+            "metric": "DECLINE",
+            "basis": "YOY",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 3，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              425,
+              28
+            ],
+            [
+              425,
+              28
+            ]
+          ]
+        },
+        {
+          "text": "第二家能给我看看对应的订单明细吗？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": 438,
+          "createdDraft": false,
+          "elapsedMs": [
+            318.26,
+            311.1
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "意图提议 QUERY 经原文与焦点校验改为 EXPLAIN",
+            "RANK → 第 2 名 #438"
+          ],
+          "tokens": [
+            [
+              424,
+              26
+            ],
+            [
+              424,
+              26
+            ]
+          ]
+        },
+        {
+          "text": "想给排在第三位的客户约一次回访。",
+          "action": "DRAFT",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": 380,
+          "createdDraft": true,
+          "elapsedMs": [
+            343.86,
+            333.65
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "DRAFT",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "RANK → 第 3 名 #380"
+          ],
+          "tokens": [
+            [
+              427,
+              27
+            ],
+            [
+              427,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "请把排名缩到两家，别的条件保留。",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            431.16,
+            427.8
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 2,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 2，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              425,
+              31
+            ],
+            [
+              425,
+              31
+            ]
+          ]
+        },
+        {
+          "text": "头一名是不是流失了？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 167,
+          "createdDraft": false,
+          "elapsedMs": [
+            369.85,
+            370.53
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "EXPLAIN",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "RANK → 第 1 名 #167"
+          ],
+          "tokens": [
+            [
+              420,
+              27
+            ],
+            [
+              420,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "就给这家安排回访。",
+          "action": "DRAFT",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": true,
+          "elapsedMs": [
+            363.6,
+            367.64
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "DRAFT",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "PARENT_FOCUS → 第 2 名 #594"
+          ],
+          "tokens": [
+            [
+              421,
+              27
+            ],
+            [
+              421,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "这家客户的交易明细再给我看一下。",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": false,
+          "elapsedMs": [
+            359.14,
+            361.0
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "EXPLAIN",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "PARENT_FOCUS → 第 2 名 #594"
+          ],
+          "tokens": [
+            [
+              422,
+              27
+            ],
+            [
+              422,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "老客户今年表现如何？",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            279.2,
+            288.18
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "使用通过字段校验的模型补充提议",
+            "样例只支持完整季度、授权经销渠道及已定义指标，请选择季度、渠道和销售或订单变化口径。",
+            "意图提议 QUERY 经原文与焦点校验改为 CLARIFY"
+          ],
+          "tokens": [
+            [
+              420,
+              26
+            ],
+            [
+              420,
+              26
+            ]
+          ]
+        },
+        {
+          "text": "我想看按利润减少金额排在前面的五家。",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            347.76,
+            346.66
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 5,
+            "metric": "DECLINE_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 5，与客户名次分开处理",
+            "样例只支持完整季度、授权经销渠道及已定义指标，请选择季度、渠道和销售或订单变化口径。",
+            "意图提议 QUERY 经原文与焦点校验改为 CLARIFY"
+          ],
+          "tokens": [
+            [
+              427,
+              30
+            ],
+            [
+              427,
+              30
+            ]
+          ]
+        },
+        {
+          "text": "按订单笔数减少最多的排前五家，不看销售额。",
+          "action": "QUERY",
+          "metric": "ORDER_DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            395.75,
+            386.3
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 5,
+            "metric": "ORDER_DECLINE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 5，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              429,
+              30
+            ],
+            [
+              429,
+              30
+            ]
+          ]
+        },
+        {
+          "text": "按销售额增长最多的排前三名。",
+          "action": "QUERY",
+          "metric": "GROWTH",
+          "channel": "ALL",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            408.13,
+            417.62
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 3,
+            "metric": "GROWTH",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 3，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              422,
+              30
+            ],
+            [
+              422,
+              30
+            ]
+          ]
+        },
+        {
+          "text": "用百分比从高到低排出销售额跌得最狠的五家。",
+          "action": "QUERY",
+          "metric": "DECLINE_RATE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            406.91,
+            378.78
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 5,
+            "metric": "DECLINE_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 5，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              431,
+              30
+            ],
+            [
+              431,
+              30
+            ]
+          ]
+        },
+        {
+          "text": "只看网上直营店，按减少金额排前五。",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            349.17,
+            357.56
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 5,
+            "metric": "DECLINE_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 5，与客户名次分开处理",
+            "样例只支持完整季度、授权经销渠道及已定义指标，请选择季度、渠道和销售或订单变化口径。",
+            "意图提议 QUERY 经原文与焦点校验改为 CLARIFY"
+          ],
+          "tokens": [
+            [
+              427,
+              30
+            ],
+            [
+              427,
+              30
+            ]
+          ]
+        }
+      ]
+    },
+    "variants": {
+      "stats": {
+        "questions": 12,
+        "trials": 24,
+        "correct": 24,
+        "consistent": 12,
+        "wrongDrafts": 0,
+        "drafts": 0,
+        "p50": 361.25,
+        "p95": 433.11,
+        "actionAgreement": 14,
+        "providers": {
+          "openai": 24
+        },
+        "inputTokens": 10130,
+        "outputTokens": 728,
+        "cnyPerSuccess": null
+      },
+      "cases": [
+        {
+          "text": "这位经销商的交易记录呢？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": 594,
+          "createdDraft": false,
+          "elapsedMs": [
+            333.03,
+            337.2
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "意图提议 QUERY 经原文与焦点校验改为 EXPLAIN",
+            "PARENT_FOCUS → 第 2 名 #594"
+          ],
+          "tokens": [
+            [
+              421,
+              26
+            ],
+            [
+              421,
+              26
+            ]
+          ]
+        },
+        {
+          "text": "给这家准备一份跟进草稿",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            311.38,
+            305.73
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "DRAFT",
+            "channel": null,
+            "limit": null,
+            "metric": null,
+            "basis": null,
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "没有唯一可沿用的客户。请在当前榜单选择经销商，或明确说第几名。",
+            "意图提议 DRAFT 经原文与焦点校验改为 CLARIFY"
+          ],
+          "tokens": [
+            [
+              421,
+              27
+            ],
+            [
+              421,
+              27
+            ]
+          ]
+        },
+        {
+          "text": "改用销售降幅，给这家安排回访",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            363.58,
+            417.0
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "CLARIFY",
+            "channel": null,
+            "limit": null,
+            "metric": "DECLINE_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "没有唯一可沿用的客户。请在当前榜单选择经销商，或明确说第几名。"
+          ],
+          "tokens": [
+            [
+              424,
+              32
+            ],
+            [
+              424,
+              32
+            ]
+          ]
+        },
+        {
+          "text": "只看仓储渠道，就给刚才那家安排回访",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            411.39,
+            423.74
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "DRAFT",
+            "channel": "WAREHOUSE",
+            "limit": 1,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": 1
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "指标提议被原文或上轮口径覆盖",
+            "条数提议与原文或原榜条数不同，未采用",
+            "模型名次没有对应原文，禁止据此选择客户",
+            "没有唯一可沿用的客户。请在当前榜单选择经销商，或明确说第几名。",
+            "意图提议 DRAFT 经原文与焦点校验改为 CLARIFY"
+          ],
+          "tokens": [
+            [
+              427,
+              33
+            ],
+            [
+              427,
+              33
+            ]
+          ]
+        },
+        {
+          "text": "回到所有渠道，降幅前六位",
+          "action": "QUERY",
+          "metric": "DECLINE_RATE",
+          "channel": "ALL",
+          "limit": 6,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            430.51,
+            433.11
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 6,
+            "metric": "DECLINE_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 6，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              422,
+              30
+            ],
+            [
+              422,
+              30
+            ]
+          ]
+        },
+        {
+          "text": "销售额上升最多的两家是哪两家？",
+          "action": "QUERY",
+          "metric": "GROWTH",
+          "channel": "ALL",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            388.44,
+            377.64
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": null,
+            "metric": "GROWTH",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 2，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              422,
+              30
+            ],
+            [
+              422,
+              30
+            ]
+          ]
+        },
+        {
+          "text": "按单量减少排前七名",
+          "action": "QUERY",
+          "metric": "ORDER_DECLINE",
+          "channel": "ALL",
+          "limit": 7,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            418.01,
+            341.44
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 7,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 7，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              422,
+              31
+            ],
+            [
+              422,
+              31
+            ]
+          ]
+        },
+        {
+          "text": "按增幅列四名看看",
+          "action": "QUERY",
+          "metric": "GROWTH_RATE",
+          "channel": "ALL",
+          "limit": 4,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            408.53,
+            300.43
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": null,
+            "metric": "GROWTH_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 4，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              420,
+              31
+            ],
+            [
+              420,
+              31
+            ]
+          ]
+        },
+        {
+          "text": "排在第四位那家怎么了？",
+          "action": "EXPLAIN",
+          "metric": "DECLINE",
+          "channel": "BIKE",
+          "limit": 5,
+          "customer": 571,
+          "createdDraft": false,
+          "elapsedMs": [
+            374.68,
+            283.55
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 4,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": 4
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "指标提议被原文或上轮口径覆盖",
+            "条数提议与原文或原榜条数不同，未采用",
+            "意图提议 QUERY 经原文与焦点校验改为 EXPLAIN",
+            "RANK → 第 4 名 #571"
+          ],
+          "tokens": [
+            [
+              423,
+              31
+            ],
+            [
+              423,
+              31
+            ]
+          ]
+        },
+        {
+          "text": "仓库渠道这次只取前3",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "WAREHOUSE",
+          "limit": 3,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            323.9,
+            322.67
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": "WAREHOUSE",
+            "limit": 3,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "指标提议被原文或上轮口径覆盖",
+            "识别到展示数量 3，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              421,
+              32
+            ],
+            [
+              421,
+              32
+            ]
+          ]
+        },
+        {
+          "text": "只要两个名额，别的照旧",
+          "action": "QUERY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 2,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            458.22,
+            322.83
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 2,
+            "metric": "ORDER_GROWTH",
+            "basis": "QOQ",
+            "rank": 2
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "指标提议被原文或上轮口径覆盖",
+            "模型名次没有对应原文，禁止据此选择客户",
+            "识别到展示数量 2，与客户名次分开处理"
+          ],
+          "tokens": [
+            [
+              421,
+              31
+            ],
+            [
+              421,
+              31
+            ]
+          ]
+        },
+        {
+          "text": "只给我看毛利跌幅前三",
+          "action": "CLARIFY",
+          "metric": "DECLINE",
+          "channel": "ALL",
+          "limit": 5,
+          "customer": null,
+          "createdDraft": false,
+          "elapsedMs": [
+            361.25,
+            268.92
+          ],
+          "passed": [
+            true,
+            true
+          ],
+          "firstProposal": {
+            "action": "QUERY",
+            "channel": null,
+            "limit": 3,
+            "metric": "DECLINE_RATE",
+            "basis": "QOQ",
+            "rank": null
+          },
+          "decisions": [
+            "继承已授权的上轮查询条件",
+            "筛选、基期、排序或条数变化，清空焦点并重新排名",
+            "识别到展示数量 3，与客户名次分开处理",
+            "该指标没有可核验的数据或口径。可按销售增减额、销售增减幅或订单增减笔数排名。",
+            "意图提议 QUERY 经原文与焦点校验改为 CLARIFY"
+          ],
+          "tokens": [
+            [
+              421,
+              30
+            ],
+            [
+              421,
+              30
+            ]
+          ]
+        }
+      ]
+    }
+  }
+}

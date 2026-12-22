@@ -6,184 +6,149 @@ import static io.channel.IntentClient.Action.*;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.*;
-import java.util.regex.*;
 import org.springframework.stereotype.Service;
 
 @Service
 class Queries {
-    private static final Set<String> CURRENCIES = Set.of("USD", "EUR", "CAD", "GBP", "AUD");
-    private static final Filters DEFAULT = new Filters(2013, 3, "USD", Channel.ALL, 5, "BOTH", "DECLINE", Channel.ALL);
     private final Analytics analytics;
-    private final Access access;
     private final Store store;
     private final IntentClient client;
+    private final Planner planner;
     private final Clock clock;
 
-    Queries(Analytics analytics, Access access, Store store, IntentClient client, Clock clock) {
-        this.analytics = analytics;
-        this.access = access;
-        this.store = store;
-        this.client = client;
-        this.clock = clock;
+    Queries(Analytics analytics, Store store, IntentClient client, Planner planner, Clock clock) {
+        this.analytics=analytics;
+        this.store=store;
+        this.client=client;
+        this.planner=planner;
+        this.clock=clock;
     }
 
     Answer ask(Query q) {
-        long started = System.nanoTime();
-        var parent = q.previousId() == null ? null : store.answer(q.previousId());
-        var prior = parent == null ? DEFAULT : parent.filters();
-        String text = q.question() == null ? "" : q.question().strip();
-        if (text.length() > 500) throw Problem.bad("每次提问请控制在 500 字内。");
-        if (q.cohort() != null && !"BOTH".equals(q.cohort()) || q.sort() != null && !"DECLINE".equals(q.sort())) {
-            throw Problem.bad("榜单仅支持两期均有交易、按减少金额降序。");
-        }
-        var explicit = channel(text);
-        if (explicit != null) access.resolve(explicit);
-        if (q.channel() != null) access.resolve(q.channel());
-        if (explicit != null && q.channel() != null && explicit != q.channel()) throw Problem.bad("问题和筛选器指定了不同渠道。");
-
-        var parsed = client.extract(text);
-        var slots = parsed.slots();
-        var action = slots.action();
-        boolean explain = contains(text, "为什么|为何|怎么了|原因|证据|明细|流失|不买|不下单|下钻");
-        boolean decomposition = contains(text, "为什么|为何|怎么|拆解|构成") && contains(text, "整体|总额|总销售|增长|拆解");
-        boolean draft = contains(text, "(安排|准备|创建|生成|起草|拟|给|写).*(回访|跟进|草稿)|回访(第|草稿)|跟进第");
-        if (decomposition) action = QUERY;
-        else if (explain || draft) action = draft ? DRAFT : EXPLAIN;
-        else if (text.isBlank() || explicit != null || contains(text, "前|排名|排行|下降|降额|减少|同比|两期|两季|销售额|经营|整体|季度|增长|回访哪|换成|切换|Q[1-4]|TOP|USD|EUR|AUD|CAD|GBP")) {
-            action = QUERY;
-        }
-        String quarterText = group(text, "(?:第?([一二三四1-9])季度|Q([1-9]))");
-        String yearText = group(text, "(20\\d{2})(?=\\s*(?:年|Q|第))");
-        int year = first(q.year(), number(yearText), prior.year());
-        int quarter = first(q.quarter(), number(quarterText), prior.quarter());
-        String currency = first(q.currency(), currency(text), prior.currency()).toUpperCase(Locale.ROOT);
-        // A follow-up about a rank must refer to the same list. Treat the model as a parser, not authority.
-        boolean focusedTurn = action == DRAFT || action == EXPLAIN;
-        var channel = access.resolve(first(q.channel(), explicit, focusedTurn ? null : slots.channel(), prior.channel()));
-        Integer top = number(group(text, "(?:前|TOP)\\s*([0-9]{1,6}|[一二三四五六七八九十两])"));
-        int limit = first(q.limit(), top, focusedTurn || explicit != null ? null : slots.limit(), prior.limit());
-        if (year < 2012 || year > 2013 || quarter < 1 || quarter > 4 || year == 2013 && quarter == 4) {
-            throw Problem.bad("请选择 2012 年一至四季度或 2013 年一至三季度，其他季度没有完整同比数据。");
-        }
-        if (limit < 1 || limit > 100) throw Problem.bad("排名条数须在 1 到 100 之间。");
-        if (!CURRENCIES.contains(currency)) throw Problem.bad("样例币种支持 USD、CAD、EUR、GBP 和 AUD，不进行汇率换算。");
-        var f = new Filters(year, quarter, currency, channel, limit, "BOTH", "DECLINE", access.scope());
-        String title = text.isBlank() ? f.channel().label + "按减少金额排前 " + limit + " 名" : text;
-
-        boolean vague = contains(text, "老客|老经销商|原有客户") && q.cohort() == null
-                && !contains(text, "两(期|季)|共同|连续");
-        if (vague || contains(text, "历史上|曾经买|历史客户")) {
-            return clarify(q, f, title, "老客户是指历史上买过，还是两个季度都下过单？当前可按 " +
-                period(f) + "、两期均有交易的经销商统计。请确认口径。", parsed.trace(), started);
-        }
-        boolean unsupported = contains(text, "环比|上个月|本月|去年|今年|降幅排|百分比排|按比例|按降幅|按增长|按增额|流失率|毛利|利润");
-        boolean unknownChannel = contains(text, "只看|仅看") && explicit == null && slots.channel() == null
-                && currency(text) == null && quarterText == null && yearText == null;
-        if (unsupported || unknownChannel) {
-            return clarify(q, f, title, "此样例仅支持按季度同比、按减少金额排序。可选择专业自行车店、增值经销商或仓储经销商。", parsed.trace(), started);
-        }
-        if (action == CLARIFY || action == null) {
-            return clarify(q, f, title, "请说明要看的渠道或销售变化，例如“按减少金额排前五”。", parsed.trace(), started);
-        }
-        var report = analytics.run(f);
-        var s = report.summary();
-        Integer key = null;
-        String status = action.name();
-        String message;
-        if (s.lines() == 0) {
-            status = "EMPTY";
-            message = "该范围两期都没有订单。请更换渠道、季度或币种。";
-        } else if (decomposition) {
-            message = "仅本期交易贡献 " + money(s.currentOnly()) + "，仅上期交易减少 " + money(s.priorOnly())
-                + "，共同客户变动 " + money(s.commonChange()) + "，合计净变化 " + money(s.change()) + " " + currency
-                + "。仅凭交易不能判断客户新增或流失。";
-        } else if (focusedTurn) {
-            int index = first(number(group(text, "第\\s*([0-9]{1,4}|[一二三四五六七八九十两])")), 1);
-            var id = number(group(text, "(?:#|经销商|客户)\\s*(\\d{1,6})"));
-            var focused = report.ranking().stream().filter(r -> id != null ? r.resellerKey() == id : r.rank() == index)
-                    .findFirst().orElseThrow(() -> Problem.bad("客户不在当前榜单，请先扩大排名条数或调整筛选。"));
-            key = focused.resellerKey();
-            message = focused.name() + "（#" + key + "）两期均有购买，订单数从 " + focused.previousOrders() +
-                " 笔变为 " + focused.currentOrders() + " 笔，销售额减少 " + money(focused.decline()) + " " + currency +
-                "。现有交易不能证明客户流失。建议回访核实补货节奏和库存情况。";
-            if (action == DRAFT) message += " 请核对经销商、负责人和日期，确认前不会写入模拟 CRM。";
-        } else {
-            message = f.channel().label + "销售额" + percentage(s.yoy()) + "。两期均下单的 " + s.commonCount() +
-                " 家经销商销售额" + percentage(s.commonYoy()) + "，其中 " + s.declining() + " 家销售额下降。";
-            if (!report.ranking().isEmpty()) {
-                var lead = report.ranking().get(0);
-                message += "按减少金额重排，首位为 " + lead.name() + "（#" + lead.resellerKey() + "），减少 " +
-                        money(lead.decline()) + " " + currency + "。";
-            }
-        }
-        var a = new Answer(status, Store.id(), q.previousId(), title, message, f, s, report.ranking(),
-                report.monthly(), Remote.elapsed(started), clock.instant(), key, parsed.trace());
-        if (key != null) analytics.evidence(a, key);
+        long started=System.nanoTime();
+        var parent=q.previousId()==null?null:store.answer(q.previousId());
+        var parsed=client.extract(planner.text(q));
+        var a=execute(q,parent,parsed,Store.id(),started);
         store.save(a);
         return a;
     }
 
-    private Answer clarify(Query q, Filters f, String title, String why, Intent trace, long start) {
-        var a = new Answer("CLARIFY", Store.id(), q.previousId(), title, why, f, null, List.of(), List.of(),
-            Remote.elapsed(start), clock.instant(), null, trace);
-        store.save(a);
-        return a;
+    Replay replay(String id) {
+        long start=System.nanoTime();
+        var a=store.answer(id);
+        var trace=a.trace();
+        if(trace==null) throw Problem.conflict("旧快照缺少计划依据，请重新查询。");
+        var parent=a.previousId()==null?null:store.answer(a.previousId());
+        var b=execute(trace.input(),parent,new IntentClient.Parsed(trace.proposal(),a.intent()),id,start);
+        return new Replay(id,Objects.equals(a.plan(),b.plan()),Objects.equals(a.focus(),b.focus())
+            && Objects.equals(a.focusKey(),b.focusKey()),a.status().equals(b.status())
+            && a.answer().equals(b.answer()) && Objects.equals(a.summary(),b.summary())
+            && a.ranking().equals(b.ranking()) && a.monthly().equals(b.monthly())
+            && Objects.equals(a.attribution(),b.attribution()) && a.eligibleCount()==b.eligibleCount()
+            && a.excludedZeroBase()==b.excludedZeroBase(),SalesView.TSV_SHA256.equals(trace.dataset()),Remote.elapsed(start));
     }
 
-    private static String period(Filters f) {
-        return "%d 年第 %d 季度与 %d 年同期、%s".formatted(f.year(), f.quarter(), f.year() - 1, f.currency());
+    private Answer execute(Query q,Answer parent,IntentClient.Parsed parsed,String id,long start) {
+        var steps=new ArrayList<Step>();
+        steps.add(new Step("intent",parsed.trace().elapsedMs(),parsed.trace().provider()));
+        long tick=System.nanoTime();
+        var d=planner.decide(q,parent,parsed.slots());
+        var plan=d.plan();
+        var f=plan.filters();
+        var reasons=new ArrayList<>(d.reasons());
+        String title=planner.text(q);
+        if(title.isBlank()) title=d.dealer()!=null?"查看经销商 #"+d.dealer():
+                d.rank()!=null?"查看第 "+d.rank()+" 名":f.channel().label+" · "+plan.label()+"前 "+f.limit()+" 名";
+        steps.add(new Step("plan",Remote.elapsed(tick),Planner.period(plan)+" · "+f.channel().label+" · "+plan.label()));
+        var status=d.action().name();
+        String message=d.clarification();
+        var report=new Report(null,List.of(),List.of(),null,0,0);
+        var selection=new Focus(id,null,null,"NONE",title);
+        if (d.action()!=CLARIFY) {
+            tick=System.nanoTime();
+            report=analytics.run(plan);
+            steps.add(new Step("aggregate",Remote.elapsed(tick),"季度、月份与指标核对 · "+report.summary().lines()+" 行"));
+            boolean focused=d.action()==EXPLAIN || d.action()==DRAFT;
+            boolean same=parent!=null && plan.equals(parent.plan()) && parent.summary()!=null;
+            if (report.summary().lines()==0) {
+                status="EMPTY";
+                message="该范围两期都没有订单，请更换渠道、季度或币种。";
+            } else if (focused) {
+                if(same && !Analytics.matches(parent,report)) throw Problem.mismatch();
+                var rank=d.rank();
+                var key=d.dealer()!=null?d.dealer():rank==null && same?parent.focusKey():null;
+                var row=report.ranking().stream().filter(r->(key==null || key==r.resellerKey())
+                    && (rank==null || rank==r.rank()) && (key!=null || rank!=null)).findFirst();
+                if(row.isEmpty()) {
+                    status="CLARIFY";
+                    message="当前排名中没有唯一匹配项。请核对客户编号、名次和筛选范围。";
+                    reasons.add(message);
+                    report=new Report(null,List.of(),List.of(),null,0,0);
+                } else {
+                    var r=row.get();
+                    String source=d.dealer()!=null?"CUSTOMER_ID":rank!=null?"RANK":"PARENT_FOCUS";
+                    var original=same && parent.focus()!=null ? parent.focus():selection;
+                    selection=new Focus(original.listId(),r.resellerKey(),r.rank(),source,original.originalQuestion());
+                    reasons.add(source+" → 第 "+r.rank()+" 名 #"+r.resellerKey());
+                    message=explain(r,plan,d.action()==DRAFT);
+                }
+            } else message=describe(report,plan,d.breakdown());
+        }
+        if(selection.resellerKey()!=null) {
+            var initial=answer(q,id,title,status,plan,report,message,selection,parsed,reasons,steps,start);
+            tick=System.nanoTime();
+            var evidence=analytics.evidence(initial,selection.resellerKey());
+            steps.add(new Step("evidence",Remote.elapsed(tick),"明细与金额、订单、件数一致 · "+evidence.lines().size()+" 行"));
+        }
+        return answer(q,id,title,status,plan,report,message,selection,parsed,reasons,steps,start);
     }
 
-    private static String percentage(BigDecimal n) {
-        if (n == null) return "上期基数为零，无法计算同比";
-        return n.signum() == 0 ? "与上期持平" : "同比" + (n.signum() > 0 ? "增长 " : "下降 ") + n.abs() + "%";
+    private Answer answer(Query q,String id,String title,String status,Plan p,Report r,String message,
+                          Focus focus,IntentClient.Parsed parsed,List<String> reasons,List<Step> steps,long start) {
+        var trace=new Trace(q,parsed.slots(),List.copyOf(reasons),List.copyOf(steps),SalesView.TSV_SHA256);
+        return new Answer(status,id,q.previousId(),title,message,p.filters(),r.summary(),r.ranking(),r.monthly(),
+                Remote.elapsed(start),clock.instant(),focus.resellerKey(),parsed.trace(),p,focus,trace,r.attribution(),
+                r.eligibleCount(),r.excludedZeroBase());
     }
 
-    private static String money(BigDecimal n) { return String.format(Locale.US, "%,.2f", n); }
-
-    private static Channel channel(String t) {
-        var found = new LinkedHashSet<Channel>();
-        if (contains(t, "全渠道|所有渠道|全部渠道|不限渠道|取消渠道|恢复全部|^全部$|^ALL$")) found.add(Channel.ALL);
-        if (contains(t, "自行车|单车|BIKE")) found.add(Channel.BIKE);
-        if (contains(t, "增值|\\bVAR\\b|VALUE ADDED")) found.add(Channel.VAR);
-        if (contains(t, "仓储|仓库|仓店|WAREHOUSE")) found.add(Channel.WAREHOUSE);
-        if (found.size() > 1) throw Problem.bad("一次请选择一个渠道，或选择全渠道。");
-        return found.stream().findFirst().orElse(null);
+    private String describe(Report report,Plan plan,boolean breakdown) {
+        var s=report.summary();
+        var v=report.attribution();
+        var f=plan.filters();
+        String compare=plan.basis()==Basis.YOY?"同比":"环比";
+        String text=f.channel().label+"销售额"+percentage(s.yoy(),compare)+"。两期均下单的 "+s.commonCount()+
+            " 家经销商销售额"+percentage(s.commonYoy(),compare)+"，其中 "+s.declining()+" 家销售额下降。";
+        if(breakdown) {
+            return text+"仅本期交易 "+money(s.currentOnly())+"，仅上期交易 "+money(s.priorOnly())+
+                "，共同客户变动 "+money(s.commonChange())+"，合计净变化 "+money(s.change())+" "+f.currency()+
+                "。共同客户订单 "+v.previous().orders()+" → "+v.current().orders()+" 笔，件数 "+
+                v.previous().units()+" → "+v.current().units()+"，每件平均金额 "+money(v.previous().perUnit())+" → "+
+                money(v.current().perUnit())+"。产品组合或折扣的作用还需核实。";
+        }
+        if(report.ranking().isEmpty()) return text+"在当前门槛下，符合「"+plan.label()+"」条件的客户为 0 家。";
+        var lead=report.ranking().get(0);
+        return text+"按"+plan.label()+"重排，共 "+report.eligibleCount()+" 家符合，首位为 "+lead.name()+
+            "（#"+lead.resellerKey()+"），"+score(plan,lead.score())+"。";
     }
 
-    private static String currency(String t) {
-        String code = group(t, "(USD|CAD|GBP|AUD|EUR|CNY|RMB|JPY|HKD|人民币|日元|港币|美元|美金|英镑|欧元|加元|澳元)");
-        if (code == null) return null;
-        return switch (code) {
-            case "美元", "美金" -> "USD";
-            case "英镑" -> "GBP";
-            case "欧元" -> "EUR";
-            case "加元" -> "CAD";
-            case "澳元" -> "AUD";
-            default -> code;
-        };
+    private String explain(Ranked r,Plan plan,boolean draft) {
+        var v=Analytics.attribution(r.previousOrders(),r.currentOrders(),r.previousUnits(),r.currentUnits(),
+                r.previous(),r.current());
+        return r.name()+"（#"+r.resellerKey()+"）两期均有购买，订单数 "+r.previousOrders()+" → "+
+            r.currentOrders()+" 笔，商品件数 "+r.previousUnits()+" → "+r.currentUnits()+"，销售额 "+
+            money(r.previous())+" → "+money(r.current())+" "+plan.filters().currency()+"，"+plan.label()+" "+
+            score(plan,r.score())+"。每件平均金额 "+money(v.previous().perUnit())+" → "+
+            money(v.current().perUnit())+"。仅凭交易不能证明客户流失。建议回访核实产品组合和补货计划。"+
+            (draft?" 请核对经销商、负责人和日期，确认前不会写入模拟 CRM。":"");
     }
 
-    private static boolean contains(String t, String pattern) {
-        return Pattern.compile(pattern, Pattern.CASE_INSENSITIVE).matcher(t).find();
+    private String score(Plan p,BigDecimal value) {
+        return String.format(Locale.US,p.metric().rate()?"%,.4f":p.metric().orders()?"%,.0f":"%,.2f",value)+" "+p.unit();
     }
 
-    private static String group(String t, String regex) {
-        var m = Pattern.compile(regex, Pattern.CASE_INSENSITIVE).matcher(t);
-        if (!m.find()) return null;
-        for (int i = 1; i <= m.groupCount(); i++) if (m.group(i) != null) return m.group(i);
-        return null;
+    private String percentage(BigDecimal n,String basis) {
+        if(n==null) return "上期基数为零，无法计算"+basis;
+        return n.signum()==0?"与上期持平":basis+(n.signum()>0?"增长 ":"下降 ")+n.abs()+"%";
     }
-
-    private static Integer number(String n) {
-        if (n == null) return null;
-        if ("两".equals(n)) return 2;
-        int value = "〇一二三四五六七八九十".indexOf(n);
-        return value < 0 ? Integer.parseInt(n) : value;
-    }
-
-    @SafeVarargs private static <T> T first(T... choices) {
-        for (var c : choices) if (c != null) return c;
-        throw new IllegalStateException("No default option");
-    }
+    private String money(BigDecimal n) { return n==null?"暂无":String.format(Locale.US,"%,.2f",n); }
 }

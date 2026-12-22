@@ -24,7 +24,7 @@ class Store {
     }
 
     static String id() { return UUID.randomUUID().toString(); }
-    private String space() { return access.scope().name(); }
+    private String space() { return access.workspace(); }
     private Object time(Instant instant) { return instant.atOffset(ZoneOffset.UTC); }
 
     private String json(Object o) {
@@ -61,6 +61,7 @@ class Store {
     }
 
     void add(Draft draft) {
+        access.requireWriter();
         db.update("INSERT INTO drafts VALUES (?,?,?,?)", draft.id(), space(), time(draft.updatedAt()), json(draft));
     }
 
@@ -70,12 +71,14 @@ class Store {
     }
 
     Draft lockedDraft(String id) {
+        access.requireWriter();
         var d = one(Draft.class, "SELECT payload FROM drafts WHERE workspace=? AND id=? FOR UPDATE", id);
         access.resolve(d.channel());
         return d;
     }
 
     List<Draft> drafts() {
+        if(!access.actor().canWrite()) return List.of();
         return list(Draft.class, "SELECT payload FROM drafts WHERE workspace=? ORDER BY changed_at DESC", space());
     }
 
@@ -88,6 +91,7 @@ class Store {
     }
 
     List<Task> tasks() {
+        if(!access.actor().canWrite()) return List.of();
         return list(Task.class, "SELECT payload FROM crm_tasks WHERE workspace=? ORDER BY created_at DESC", space());
     }
 

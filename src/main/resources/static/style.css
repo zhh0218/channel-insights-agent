@@ -297,3 +297,49 @@ body[aria-busy] #send,body[aria-busy] dialog button { opacity:.55 }
   .primary,.secondary { padding:9px 12px }
 }
 @media(prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important; scroll-behavior:auto!important } }
+
+[hidden], .auth nav,.auth #account {display:none!important}
+#account {display:flex;align-items:center;gap:8px}
+#account:disabled {cursor:default;color:inherit}
+#role {max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.login {margin:8vh auto;max-width:396px;display:grid;gap:14px;padding:32px}
+.login p,.login label {font-size:13px;color:var(--muted);margin:0}
+.login p.red {color:var(--red)}
+.login input {display:block;border:1px solid #ccd7ee;border-radius:8px;padding:10px 12px;width:100%;margin-top:7px}
+.login button {justify-content:center}
+.decomp {padding:15px 20px 16px}
+.parts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px;gap:8px}
+.parts>div {display:grid;gap:4px;border-left:1px solid var(--stroke);padding-left:14px;font-size:13px}
+.parts>div:first-child {border:none;padding-left:0}
+.parts strong {color:var(--ink);font-variant-numeric:tabular-nums}
+.parts span {font-weight:600;font-size:12px}
+.decomp.inset {padding:16px 0}
+.inset .parts {grid-template-columns:1fr 1fr;gap:12px}
+.inset .parts>div:nth-child(3) {border:0;padding:0}
+.formula {font-size:13px;line-height:1.9;background:#f6f8fc;color:#42516d;border-radius:8px;padding:12px;margin-top:12px}
+.ranks-head {flex-wrap:wrap;gap:10px}
+.ranks tbody tr.selected {background:#edf3ff;box-shadow:inset 3px 0 0 var(--blue)}
+#threshold {display:flex;align-items:center;color:var(--muted);font-size:12px;gap:8px}
+#threshold input {width:82px;border:1px solid #dce2ef;color:var(--ink);border-radius:8px;padding:6px 8px}
+.technical {border-radius:10px;border:1px solid var(--stroke);padding:12px}
+.technical pre {font-size:12px;white-space:pre-wrap}
+.stages div,.audit-item {border-bottom:1px solid var(--stroke);padding:10px 0}
+.stages b {padding-right:10px}
+.stages,.technical,dialog ul {font-size:13px;line-height:1.8}
+@media(max-width:1180px){
+ .parts>div {font-size:12px;padding-left:9px}
+ #role {max-width:110px}
+ .top-inner {gap:20px}
+}
+@media(max-width:800px){
+ .top-inner {gap:0}
+ #account:not(:disabled) .avatar {display:grid}
+ .decomp {padding:12px}
+ .parts {grid-template-columns:1fr 1fr;gap:12px}
+ .parts>div:nth-child(odd) {padding-left:0;border:none}
+ .parts>div {font-size:12px}
+ .ranks-head .muted {display:block;font-size:11px}
+ .report>.page-head {flex-wrap:wrap}
+ .report>.page-head .controls {flex-wrap:wrap}
+ .inset .parts>div {font-size:11px}
+}

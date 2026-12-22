@@ -19,3 +19,10 @@ node_modules/
 .idea/
 *.iml
 .DS_Store
+# Private account material and pilot state
+accounts*.json
+*.tfstate*
+.terraform/
+*.tfvars
+*.pem
+*.key

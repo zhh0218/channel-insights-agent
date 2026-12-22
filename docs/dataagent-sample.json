@@ -1,0 +1,73 @@
+{
+  "scope": "BIKE",
+  "source": "AdventureWorks reseller lines",
+  "rows": 7987,
+  "commit": "27e7baa85db868a7364a977031f8f705d5988f1c",
+  "model": "Qwen3-4B-Instruct-2507-Q4_K_M",
+  "embedding": "Qwen3-Embedding-0.6B-Q8_0",
+  "protocol": "GET /api/stream/search, nl2sqlOnly=true",
+  "samples": [
+    {
+      "question": "查询 channel_sales 表，先筛选 currency='USD' 且 channel='BIKE' 的行，按 dealer 分组。分别求 order_day 在 20120701 到 20120930 之间的 amount 之和（命名为 previous_amount）与 order_day 在 20130701 到 20130930 之间的 amount 之和（命名为 current_amount）。只保留两段均有交易且 previous_amount 大于 current_amount 的客户，按 previous_amount 与 current_amount 的差值降序、dealer 升序取前 5 行。",
+      "upstreamQuery": "SELECT \n    dealer,\n    SUM(CASE WHEN order_day >= 20120701 AND order_day < 20121001 THEN amount ELSE 0 END) AS previous_amount,\n    SUM(CASE WHEN order_day >= 20130701 AND order_day < 20131001 THEN amount ELSE 0 END) AS current_amount\nFROM \n    channel_sales\nWHERE \n    currency = 'USD' \n    AND channel = 'BIKE'\nGROUP BY \n    dealer\nHAVING \n    previous_amount > current_amount \n    AND previous_amount IS NOT NULL \n    AND current_amount IS NOT NULL\nORDER BY \n    (previous_amount - current_amount) DESC, \n    dealer ASC\nLIMIT 5;",
+      "ranking": [
+        {
+          "current_amount": "0.0000",
+          "previous_amount": "10335.4680",
+          "dealer": "135"
+        },
+        {
+          "current_amount": "3869.1491",
+          "previous_amount": "12684.4380",
+          "dealer": "531"
+        },
+        {
+          "current_amount": "0.0000",
+          "previous_amount": "7046.9100",
+          "dealer": "147"
+        },
+        {
+          "current_amount": "0.0000",
+          "previous_amount": "6712.1940",
+          "dealer": "698"
+        },
+        {
+          "current_amount": "4836.4910",
+          "previous_amount": "10335.4680",
+          "dealer": "438"
+        }
+      ]
+    },
+    {
+      "question": "查询 channel_sales 表，先筛选 currency='USD' 且 channel='BIKE' 的行，按 dealer 分组。分别求 order_day 在 20120701 到 20120930 之间的 amount 之和（命名为 previous_amount）与 order_day 在 20130701 到 20130930 之间的 amount 之和（命名为 current_amount）。未落入对应日期区间的行取 NULL 而非 0，确保两期均有记录。只保留两个合计都非 NULL 且 previous_amount 大于 current_amount 的客户，按 previous_amount 与 current_amount 的差值降序、dealer 升序取前 5 行。",
+      "upstreamQuery": "SELECT \n    dealer,\n    SUM(CASE WHEN order_day >= 20120701 AND order_day < 20121001 THEN amount ELSE NULL END) AS previous_amount,\n    SUM(CASE WHEN order_day >= 20130701 AND order_day < 20131001 THEN amount ELSE NULL END) AS current_amount\nFROM \n    channel_sales\nWHERE \n    currency = 'USD' \n    AND channel = 'BIKE'\nGROUP BY \n    dealer\nHAVING \n    previous_amount IS NOT NULL \n    AND current_amount IS NOT NULL \n    AND previous_amount > current_amount\nORDER BY \n    (previous_amount - current_amount) DESC, \n    dealer ASC\nLIMIT 5;",
+      "ranking": [
+        {
+          "current_amount": "3869.1491",
+          "previous_amount": "12684.4380",
+          "dealer": "531"
+        },
+        {
+          "current_amount": "4836.4910",
+          "previous_amount": "10335.4680",
+          "dealer": "438"
+        },
+        {
+          "current_amount": "251.9640",
+          "previous_amount": "5373.1714",
+          "dealer": "380"
+        },
+        {
+          "current_amount": "4256.9640",
+          "previous_amount": "8629.0063",
+          "dealer": "571"
+        },
+        {
+          "current_amount": "1159.1340",
+          "previous_amount": "4228.1460",
+          "dealer": "77"
+        }
+      ]
+    }
+  ]
+}

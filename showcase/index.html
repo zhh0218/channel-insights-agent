@@ -8,16 +8,24 @@
 <header><div class="wrap bar"><div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path fill="#194ed3" d="M0 16h7v14H0zM11 8h7v22h-7zM22 0h7v30h-7z"/><path fill="#ffa653" d="M0 6h7v7H0z"/></svg>渠道观察</div>
 <nav><button id="play">▷ 实机录屏</button><a href="https://github.com/zhh0218/channel-insights-agent/blob/main/docs/learn.md">推导教程</a><a href="https://github.com/zhh0218/channel-insights-agent">GitHub ↗</a></nav></div></header>
 <main class="wrap">
-<div class="headline"><div><div class="eyebrow">ADVENTUREWORKS &nbsp; / &nbsp; 销售决策沙盘</div><h1>增长来自哪些客户？</h1></div><span class="range">2013 Q3 对比 2012 Q3 &nbsp; · &nbsp; USD</span></div>
+<div class="headline"><div><div class="eyebrow">ADVENTUREWORKS &nbsp; / &nbsp; 浏览器静态沙盘</div><h1>增长来自哪些客户？</h1></div><span class="range">2013 Q3 对比 2012 Q3 &nbsp; · &nbsp; USD</span></div>
+<p class="intro">页面按公开样例汇总重排。选择经销商，核对两期订单，再模拟回访。完整多轮对话、账号权限和回放见本地 Java 工作台。</p>
 <div class="filters" aria-label="选择渠道" id="channels"></div>
 <div class="grid">
  <div class="maincol">
   <section class="card overview"><div class="stats" id="stats"></div>
   <div class="charthead"><h2>销售额变动拆解</h2><small>相对上年同期 · 美元</small></div>
   <div id="bridge"></div>
-  <div id="statement"></div></section>
-  <section class="card list"><div class="charthead"><h2>优先回访名单</h2><label>降额排序 &nbsp;<select id="limit" aria-label="显示条数"><option value="5">前 5 名</option><option value="10">前 10 名</option><option value="1000">全部</option></select></label></div>
-  <div class="tablewrap"><table><thead><tr><th>经销商</th><th>上年同期</th><th>本期</th><th>减少额 ↓</th></tr></thead><tbody id="ranking"></tbody></table></div>
+  <div id="statement"></div>
+  <div class="charthead"><h2>共同客户量价拆解</h2><small>同客、同币种</small></div>
+  <div class="drivers" id="drivers"></div><small id="interpret"></small></section>
+  <section class="card list"><div class="charthead"><h2>经销商排名</h2><div class="picker">
+    <select id="metric" aria-label="排名口径">
+    <option value="DECLINE">销售降额</option><option value="GROWTH">销售增额</option>
+    <option value="DECLINE_RATE">销售降幅</option><option value="GROWTH_RATE">销售增幅</option>
+    <option value="ORDER_DECLINE">订单减少笔数</option><option value="ORDER_GROWTH">订单增加笔数</option></select>
+    <label><select id="limit" aria-label="显示条数"><option value="5">前 5 名</option><option value="10">前 10 名</option><option value="1000">全部</option></select></label></div></div>
+  <div class="tablewrap"><table><thead><tr><th>经销商</th><th>上年同期</th><th>本期</th><th id="score">销售降额 ↓</th></tr></thead><tbody id="ranking"></tbody></table></div>
   <small id="scope"></small></section>
  </div>
  <div class="rightcol">
@@ -35,7 +43,7 @@
   <div id="tasks"></div></section>
  </div>
 </div>
-<footer>来源为 <a href="https://github.com/microsoft/sql-server-samples/tree/b47eadc85277f72843647223cde53aa1b85ffcb8/samples/databases/adventure-works/data-warehouse-install-script">微软 AdventureWorksDW</a>。浏览器按样例订单汇总，草稿与任务仅在本页有效，无在线模型调用。<a href="https://github.com/zhh0218/channel-insights-agent/blob/main/docs/acceptance.md">后端验收记录 ↗</a></footer>
+<footer>来源为 <a href="https://github.com/microsoft/sql-server-samples/tree/b47eadc85277f72843647223cde53aa1b85ffcb8/samples/databases/adventure-works/data-warehouse-install-script">微软 AdventureWorksDW</a>。浏览器按样例订单汇总，草稿与任务仅在本页有效，无在线模型调用。<a href="https://github.com/zhh0218/channel-insights-agent/blob/main/docs/acceptance.md">后端验收记录 ↗</a> · <a href="https://github.com/zhh0218/channel-insights-agent/blob/main/docs/dataagent-lab.md">DataAgent 本机 RESULT 实测 ↗</a></footer>
 </main>
-<dialog id="film"><div class="charthead"><h2>本地应用实机录屏</h2><button id="close" aria-label="关闭">✕</button></div><video src="demo.mp4" controls playsinline preload="none" aria-label="本地应用实机操作"></video></dialog>
+<dialog id="film"><div class="charthead"><h2>本机 Qwen · 换榜、指代与模拟回访</h2><button id="close" aria-label="关闭">✕</button></div><video src="demo.mp4" controls playsinline preload="none" aria-label="本地应用实机操作"></video></dialog>
 </body></html>

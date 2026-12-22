@@ -12,7 +12,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -37,6 +37,27 @@ jobs:
           mkdir -p target
           docker compose cp channel-insights:/app/app.jar target/channel-insights-agent.jar
           python eval/acceptance_http.py
+      - name: Verify authenticated workspaces and both browser entry points
+        run: |
+          python -m pip install duckdb==1.4.4
+          npm install --prefix .state/ui --no-save --ignore-scripts playwright-core@1.55.0
+          export NODE_PATH="$PWD/.state/ui/node_modules" BROWSER="$(command -v google-chrome)"
+          python eval/accounts_http.py --browser
+          python eval/replay_proposals.py
+          BASE_URL=http://127.0.0.1:8082 node eval/ui-smoke.cjs
+      - name: Verify raw sample, all business metrics, replay and static demo data
+        run: |
+          python eval/check.py
+          python eval/export_showcase.py
+          git diff --exit-code -- showcase/sales.js
+          python eval/matrix.py --port 8082
+          python eval/semantic_matrix.py --port 8082
+          python eval/dialogue.py --port 8082 --repeats 2 --out .state/offline.json
+      - name: Validate pilot configuration without starting a deployment
+        run: |
+          export PILOT_IMAGE="example.org/channel@sha256:$(printf '%064d' 0)"
+          python deploy/pilot.py check ci --root "$PWD/.state/pilot"
+          python eval/pilot_test.py
       - if: failure()
         run: docker compose logs --tail=80
       - if: always()
