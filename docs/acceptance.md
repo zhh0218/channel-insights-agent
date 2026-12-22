@@ -30,4 +30,4 @@
 - 在本机 llama.cpp 上用 Qwen3-1.7B 验证 [五轮意图集成测试](../src/test/java/io/channel/LocalModelIT.java)。另通过浏览器执行前 3 轮，接口均记录了实际词元和模型动作。后端返回 167、531，再指向 531 的交易解释。[提示词故障与实测数据](local-model.md)。
 - 在 Windows 本机另一次独立测量使用 JDK 21、已预热的离线 JAR、H2 和本机 HTTP。执行 `python eval/benchmark.py --port 18121 --runs 30`，连续 30 组、60 次查询。两轮合计耗时 P50 为 94.5 ms，P95 为 99.6 ms，所有榜单与金额对照通过。18121 是该次隔离端口，日常默认 8082。此值不含真实模型和浏览器渲染，不能外推云端容量。
 - DataAgent 的外部流式调用使用本地 HTTP 协议测试，验证金额偏差、客户替换、缺少最终事件和不可用时的行为。尚未连接独立运行的完整 DataAgent 平台。真实服务的可选测试见 [DataAgentIT](../src/test/java/io/channel/DataAgentIT.java)。
-- 本机已检查 Docker Compose 配置，持续集成单独构建并启动容器。项目没有开通阿里云百炼、ECS、RDS 或生产 CRM。Pages 是交互练习，真实应用、持久化和模型可用本地源码复现。单工作区范围隔离不等同于完整企业身份系统。
+- 本机已检查 Docker Compose 配置，持续集成从源码构建并启动容器，用同一个 JAR 复测。项目没有开通阿里云百炼、ECS、RDS 或生产 CRM。Pages 是交互练习，真实应用、持久化和模型可用本地源码复现。单工作区范围隔离不等同于完整企业身份系统。

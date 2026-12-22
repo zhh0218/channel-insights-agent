@@ -68,7 +68,7 @@ git push origin main
 
 ## 4. 看懂发布结果
 
-1. 打开 [Actions](https://github.com/zhh0218/channel-insights-agent/actions)。`test` 在干净的 Linux 环境运行测试与真实 HTTP 验收。`container` 单独构建 Compose 服务并访问健康接口。`publish` 在主分支自动测试通过后更新 Pages。
+1. 打开 [Actions](https://github.com/zhh0218/channel-insights-agent/actions)。`test` 在干净的 Linux 环境构建镜像并运行 Java 测试。它检查容器健康状态，再取出同一个 JAR 做独立 HTTP 验收。`publish` 在主分支自动测试通过后更新 Pages。
 2. `git rev-parse HEAD` 与 `git ls-remote origin refs/heads/main` 的提交号应该一致。它说明源码已同步。Pages 还要等部署任务完成，再打开在线地址强制刷新。
 3. 程序运行数据、原始缓存、模型权重、虚拟环境和个人凭据不属于提交内容。遇到登录提示，通过 Git 自带的凭据管理器登录自己的 GitHub，不要把密钥写进远端 URL、README 或截图。
 4. 如果修改了公共样例数据，先重跑 `eval/check.py` 与导出工具，再看差异。外部来源和许可也要随之更新。仓库中保存的测试结果和视频代表录制时的版本，实际改过流程后需要重新验证。

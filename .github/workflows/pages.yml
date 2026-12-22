@@ -24,21 +24,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
-      - run: mvn -B -ntp clean verify
-      - run: python eval/acceptance_http.py
-  container:
-    runs-on: ubuntu-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Start packaged service and wait for a healthy API
+      # The Dockerfile runs Maven verify. Test that exact JAR again over HTTP.
+      - name: Run Java tests and build one application image
+        run: docker compose build
+      - name: Start the container and check its health
         run: |
-          docker compose up --build --detach
-          curl -fsS --retry 25 --retry-connrefused --retry-delay 2 http://127.0.0.1:8082/api/health
+          docker compose up --no-build --detach
+          curl -fsS --retry 35 --retry-all-errors --retry-delay 2 http://127.0.0.1:8082/api/health
           curl -fsS http://127.0.0.1:8082/ | grep -i '<title>'
+      - name: Verify transactions and restart with the packaged JAR
+        run: |
+          mkdir -p target
+          docker compose cp channel-insights:/app/app.jar target/channel-insights-agent.jar
+          python eval/acceptance_http.py
       - if: failure()
         run: docker compose logs --tail=80
       - if: always()
