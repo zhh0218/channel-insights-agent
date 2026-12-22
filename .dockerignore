@@ -1,0 +1,7 @@
+**
+!pom.xml
+!src/
+!src/**
+!eval/
+!eval/expected.csv
+!eval/declines.csv

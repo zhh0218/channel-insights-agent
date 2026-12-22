@@ -1,0 +1,6 @@
+*.tsv.gz binary
+*.sh text eol=lf
+*.csv text eol=lf
+*.sql text eol=lf
+*.java text eol=lf
+*.py text eol=lf

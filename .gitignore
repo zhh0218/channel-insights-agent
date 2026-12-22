@@ -1,0 +1,21 @@
+# Upstream files, credentials and local state
+.data/
+.state/
+.venv*/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+*.duckdb
+*.duckdb.wal
+*.mv.db
+*.trace.db
+*.lock.db
+target/
+node_modules/
+.idea/
+*.iml
+.DS_Store

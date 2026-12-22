@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3158dc">
+  <title>渠道经营 · 销售决策工作台</title>
+  <link rel="icon" href="brand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="#overview"><img src="brand.svg" alt="" width="34" height="34">渠道经营</a>
+      <nav aria-label="工作区导航">
+        <a href="#overview" data-page="overview">经营分析</a>
+        <a href="#follow" data-page="follow">回访中心<span id="count"></span></a>
+        <a href="#history" data-page="history">查询记录</a>
+      </nav>
+      <div class="identity"><span id="mode"></span><span class="avatar">销</span><span id="role">销售经理</span></div>
+    </div>
+  </header>
+  <main class="wrap" id="app"><div class="loading">正在读取本地经营数据…</div></main>
+  <dialog id="panel" aria-labelledby="dialogTitle"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>请在浏览器启用 JavaScript。</noscript>
+</body>
+</html>

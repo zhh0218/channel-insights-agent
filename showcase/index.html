@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="从渠道同比分析、客户订单核实到模拟 CRM 跟进，体验经营数据如何支持销售决策。">
+<title>渠道观察 · Channel Insights</title>
+<link rel="stylesheet" href="style.css"><script defer src="sales.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div class="wrap bar"><div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path fill="#194ed3" d="M0 16h7v14H0zM11 8h7v22h-7zM22 0h7v30h-7z"/><path fill="#ffa653" d="M0 6h7v7H0z"/></svg>渠道观察</div>
+<nav><button id="play">▷ 实机录屏</button><a href="https://github.com/zhh0218/channel-insights-agent/blob/main/docs/learn.md">推导教程</a><a href="https://github.com/zhh0218/channel-insights-agent">GitHub ↗</a></nav></div></header>
+<main class="wrap">
+<div class="headline"><div><div class="eyebrow">ADVENTUREWORKS &nbsp; / &nbsp; 销售决策沙盘</div><h1>增长来自哪些客户？</h1></div><span class="range">2013 Q3 对比 2012 Q3 &nbsp; · &nbsp; USD</span></div>
+<div class="filters" aria-label="选择渠道" id="channels"></div>
+<div class="grid">
+ <div class="maincol">
+  <section class="card overview"><div class="stats" id="stats"></div>
+  <div class="charthead"><h2>销售额变动拆解</h2><small>相对上年同期 · 美元</small></div>
+  <div id="bridge"></div>
+  <div id="statement"></div></section>
+  <section class="card list"><div class="charthead"><h2>优先回访名单</h2><label>降额排序 &nbsp;<select id="limit" aria-label="显示条数"><option value="5">前 5 名</option><option value="10">前 10 名</option><option value="1000">全部</option></select></label></div>
+  <div class="tablewrap"><table><thead><tr><th>经销商</th><th>上年同期</th><th>本期</th><th>减少额 ↓</th></tr></thead><tbody id="ranking"></tbody></table></div>
+  <small id="scope"></small></section>
+ </div>
+ <div class="rightcol">
+  <section class="card detail"><div class="charthead"><h2>订单证据</h2><small id="selected"></small></div>
+  <div id="detail"></div>
+  <button id="new" class="primary">起草回访任务</button>
+  <form id="draft" hidden>
+   <div class="charthead"><b id="draftTitle">回访草稿</b><button id="cancel" type="button">撤回</button></div>
+   <div class="fields"><label>负责人<input id="owner" maxlength="24" required autocomplete="off" placeholder="演示姓名"></label><label>到期日期<input id="date" type="date" required></label></div>
+   <label>沟通提纲<textarea id="note" required maxlength="240" rows="3"></textarea></label>
+   <button class="primary" id="submit">确认写入模拟 CRM</button>
+  </form>
+  <div id="notice" aria-live="polite"></div></section>
+  <section class="card tasks"><div class="charthead"><h2>模拟 CRM <span id="count"></span></h2><button id="clear">重置</button></div>
+  <div id="tasks"></div></section>
+ </div>
+</div>
+<footer>来源为 <a href="https://github.com/microsoft/sql-server-samples/tree/b47eadc85277f72843647223cde53aa1b85ffcb8/samples/databases/adventure-works/data-warehouse-install-script">微软 AdventureWorksDW</a>。浏览器按样例订单汇总，草稿与任务仅在本页有效，无在线模型调用。<a href="https://github.com/zhh0218/channel-insights-agent/blob/main/docs/acceptance.md">后端验收记录 ↗</a></footer>
+</main>
+<dialog id="film"><div class="charthead"><h2>本地应用实机录屏</h2><button id="close" aria-label="关闭">✕</button></div><video src="demo.mp4" controls playsinline preload="none" aria-label="本地应用实机操作"></video></dialog>
+</body></html>

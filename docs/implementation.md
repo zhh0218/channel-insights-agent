@@ -1,0 +1,245 @@
+# 从回访名单到订单证据
+
+[返回项目](../README.md) · [运行与 API](api.md) · [独立验收](acceptance.md) · [学习路线](learn.md)
+
+这个项目把销售经理的一个判断拆成可复算的事实和需要确认的动作。事实包括两期都下过单的客户、金额变动和证据。动作是把某个客户、负责人、到期日和问题交给模拟 CRM。事实可以重新查，动作需要明确确认。
+
+## 本机怎样跑起来
+
+```mermaid
+flowchart LR
+    UI[浏览器工作台] --> API[Spring MVC]
+    API --> Q[Queries 解析与继承]
+    Q -. 可选 .-> I[本地兼容模型或百炼]
+    Q --> P[Access 渠道授权]
+    P --> A[Analytics 固定 SQL]
+    A --> S[(内存 H2 只读视图)]
+    Q --> R[(文件 H2 查询与草稿)]
+    API --> F[FollowUps 核验与确认]
+    F --> R
+    F --> A
+    API -. 手动复核 .-> D[独立 DataAgent 服务]
+    D -. 结果与本地排名比较 .-> A
+    M[微软原始 CSV] --> T[裁剪样例]
+    T --> S
+    M --> E[DuckDB 独立基准]
+    E --> J[Java 回归断言]
+```
+
+生产代码从 [Application.java](../src/main/java/io/channel/Application.java) 启动。静态资源、API、示例销售数据共用一个可执行 JAR。默认浏览器和 Java 进程都无需外网。一次实例仅服务一个本地工作区。读数据和写状态使用两套连接，避免把执行销售查询的权限扩大到待办或查询记录。
+
+| 入口 | 责任 | 修改时优先查看 |
+| --- | --- | --- |
+| [Api](../src/main/java/io/channel/Api.java)、[Model](../src/main/java/io/channel/Model.java) | 请求、响应、错误与类型边界 | [API 示例](api.md)、[ApiTest](../src/test/java/io/channel/ApiTest.java) |
+| [Queries](../src/main/java/io/channel/Queries.java)、[Access](../src/main/java/io/channel/Access.java) | 意图、条件继承和授权 | [ScopeTest](../src/test/java/io/channel/ScopeTest.java) |
+| [SalesView](../src/main/java/io/channel/SalesView.java)、[Analytics](../src/main/java/io/channel/Analytics.java) | 视图装载、参数绑定、汇总和证据 | [AnalyticsTest](../src/test/java/io/channel/AnalyticsTest.java) |
+| [Store](../src/main/java/io/channel/Store.java)、[FollowUps](../src/main/java/io/channel/FollowUps.java) | 查询快照、行锁和模拟待办 | [schema.sql](../src/main/resources/schema.sql) |
+| [IntentClient](../src/main/java/io/channel/IntentClient.java)、[DataAgent](../src/main/java/io/channel/DataAgent.java) | 可选的两条 HTTP 出站路径 | [IntegrationTest](../src/test/java/io/channel/IntegrationTest.java) |
+| [app.js](../src/main/resources/static/app.js)、[view.js](../src/main/resources/static/view.js)、[panels.js](../src/main/resources/static/panels.js) | 状态、工作台、交易抽屉及草稿核对 | [浏览器脚本](../eval/ui-smoke.cjs) |
+
+### 两套数据各自负责什么
+
+1. [eval/sample.py](../eval/sample.py) 从[固定版本微软仓库](https://github.com/microsoft/sql-server-samples/tree/b47eadc85277f72843647223cde53aa1b85ffcb8/samples/databases/adventure-works/data-warehouse-install-script)下载或复用三个竖线分隔的原始文件，装载前验证每个文件的 SHA-256。原表缓存位于 `.data/`，不进入运行包。数据许可见 [Microsoft-sample-LICENSE.txt](Microsoft-sample-LICENSE.txt)。
+2. 使用 `DimReseller.ResellerKey` 和 `DimCurrency.CurrencyKey` 展开两个维度。输出无表头的 UTF-8 TSV，依次为经销商编号、渠道码、样例名称、下单日期键、币种、订单号、行号、产品编号、件数、销售额。不包含地址、电话、银行字段。文件用 gzip 压缩，适合离线运行。程序核验**解压后**的字节和总行数，避免将压缩器版本差异当作数据变化。
+3. [SalesView](../src/main/java/io/channel/SalesView.java) 在单独的内存 H2 库中按每批 2,000 行装载 60,855 行，主键为订单号与行号。装载连接在启动阶段关闭，分析账号只获得 `v_sales` 的 SELECT 权限。保留一个只读连接维持内存库生命周期，请求各自获取连接。重启会重装样例。
+4. `spring.datasource` 单独指向 `jdbc:h2:file:./.state/workspace`。查询快照和历史摘要分开保存，以免打开历史列表时加载所有客户。草稿与任务存 JSON 快照和用于授权、幂等及排序的关系列。`WRITE_DELAY=0` 让每笔提交及时写盘。重启时 `CREATE TABLE IF NOT EXISTS` 不清空数据。默认显示最近 40 条历史，旧记录仍可通过原始编号读取。
+
+### 对照链怎样防止“把标准答案当成查询结果”
+
+[eval/check.py](../eval/check.py) 使用 uv 管理 Python 3.12 与 DuckDB 1.4.4。在内存中直接读取三份微软原表，运行[同比 SQL](../sql/sales_yoy.sql)和[降额 SQL](../sql/declines.sql)。它先逐字节验证裁剪后的数据，再核对[四组汇总](../eval/expected.csv)和[完整降额名单](../eval/declines.csv)。Java 测试在仓库根目录读这两份对照文件，运行时 classpath 不含 `eval/`。Java 和 DuckDB 使用独立的数据装载路径和不同的聚合实现。
+
+```sh
+uv run eval/check.py
+mvn -B -ntp test
+```
+
+需要复建裁剪文件时运行 `python eval/sample.py`。只有在确认样例或业务口径确实变更、且已审核差异时才使用 `uv run eval/check.py --refresh-ranking` 重建降额对照文件。汇总基准不会自动更新。修改上游版本时一并复核原表哈希、列位置、TSV 哈希和总行数，保留原版验收结果便于解释差异。
+
+## 一次追问如何改变整个排名
+
+### 先确定问题
+
+`POST /api/query` 可以只给结构化字段，不带 `question`。首次默认 2013 Q3、USD、当前授权范围、前五、两期均交易、按减少金额排序。传 `previousId` 时，服务端先按工作区取上一轮快照。它不接受客户端传入的名单、权限、金额或 SQL。浏览器通过上一轮 ID 串起对话，可从历史任意一轮继续。澄清轮也有 ID 和筛选条件，`summary` 为空。
+
+- “老客户怎么样”会要求明确历史客户和共同客户之间的差异，同时展示可用期间。当前只支持共同客户。要求历史口径、环比、降幅排序或毛利时会提示适用范围。
+- 显式结构化字段优先，渠道文字与筛选器矛盾会报错。中文关键词覆盖演示路径和常用季度、排名、渠道、追问。可选模型只补充动作、渠道、条数。追问具体名次时沿用原渠道和条数，避免模型把“第一名”错解为“只返回一行”。
+- `CHANNEL_SCOPE` 仅在启动时由服务端读取。全渠道经理可请求 ALL、BIKE、VAR、WAREHOUSE。单渠道工作区请求 ALL 后有效渠道就是其授权渠道，主动请求其他渠道得到 403。历史、交易、草稿和任务都按工作区过滤，范围外 ID 返回 404。该模型表示本地单用户权限边界，缺少面向多人的身份认证。
+- 订单日期从 2010-12-29 至 2013-11-29。支持完整同比的季度为 2012 Q1 至 2013 Q3。2013 Q4 缺少完整 12 月，接口拒绝当作整季比较。不同币种独立汇总，不引入未经说明的汇率。`limit` 支持 1 至 100。
+
+### 再确定数值
+
+[dealers.sql](../src/main/resources/sql/dealers.sql) 使用命名参数绑定两个闭合日期区间、币种以及服务端授权后的渠道集合。每家经销商分别计算上期与本期的销售额和不同订单号数量。SQL 按降额降序、经销商编号升序返回**整个可见集合**。Java 遍历所有结果构造总体与共同客户指标，只把两期均有订单且上期金额更高的客户加入榜单。达到展示条数后仍继续计数，保证显示 5 行时仍能得出 96 家下降。
+
+| 比较条件 | 上期下单 | 本期下单 | 共同 | 共同中下降 | 第一名 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 全渠道 | 233 | 279 | 171 | 96 | 167 |
+| 专业自行车店 | 67 | 84 | 49 | 26 | 531 |
+| 增值经销商 | 83 | 97 | 60 | 37 | 167 |
+| 仓储经销商 | 83 | 98 | 62 | 33 | 166 |
+
+这些数据对应 2013 Q3 的美元同比。切换 BIKE 时，原榜前五完全没有专业自行车店。若过滤前一轮的五行会得到空表。正确做法是在 SQL 的 WHERE 中加入渠道，再对该渠道所有候选客户排名。
+
+```text
+同比百分比 = 100 × (本期合计 − 上期合计) / 上期合计
+共同客户变动 = 3,292,570.8960 − 3,528,187.4116 = −235,616.5156
+净变动 = 1,757,089.7245 − 791,260.6845 − 235,616.5156 = 730,212.5244
+```
+
+数据库销售额使用 `DECIMAL(20,4)`，Java 全程使用 `BigDecimal`。同比在汇总后按 HALF_UP 保留两位，上期为零返回 null。UI 将金额格式化到分，明细保留四位。若逐项显示到分后再相减，可能出现一分差异。例如 531 从 12,684.4380 变为 3,869.1491，真实差额是 8,815.2889。
+
+[months.sql](../src/main/resources/sql/months.sql) 用窗口函数在**整季**判断每家是否跨年交易，再按月统计。若某家去年 7 月、本年 8 月成交，它仍属于共同客户。这样可以避免误用“同月均交易”导致月度图加起来低于共同客户季度总额。没有订单的月份补零。服务端同时核对总体两期、共同客户两期的月度合计和资金变动等式，任一不符就返回 409。
+
+### 最后下钻
+
+[evidence.sql](../src/main/resources/sql/evidence.sql) 只接受该查询榜单内的客户编号。按下单日、订单号、行号排序，把两期金额与不同订单数重新对齐。531 对应 `SO49122` 的 6 行和 `SO63130` 的 7 行，两期各有订单。“为什么不买了”这个前提与数据矛盾，所以工作台先说明交易事实，再给出库存和补货节奏两个回访方向。同期单数相同不意味着采购结构相同，公开样例也无法说明客户的主观原因。
+
+## 回访为什么不会重复写入
+
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT: 选择查询中的客户
+    DRAFT --> DRAFT: 编辑并保存，版本加一
+    DRAFT --> CANCELLED: 撤回，版本加一
+    DRAFT --> SUBMITTED: 明确确认当前版，创建一条任务
+    SUBMITTED --> SUBMITTED: 重复确认该版，返回原任务
+    CANCELLED --> [*]
+```
+
+对话中“给第一名安排回访”只解析为 DRAFT 意图并返回 `focusKey`。页面再显式调用创建草稿接口。直接调用查询 API 不会隐式写待办。创建草稿时由服务端从查询中绑定客户、金额、币种和证据，浏览器只提供查询 ID 与经销商编号。负责人和到期日默认留空。
+
+编辑时只能改负责人、日期和问题。允许保存未完整的草稿。确认前必须填写负责人、日期和问题，日期以实例当天为准。`PUT` 与确认接口都必须带用户看过的版本。确认请求还需布尔值 `confirmed=true`，错误类型或未确认不会创建任务。
+
+确认在同一 Spring 事务中执行。先用 `SELECT … FOR UPDATE` 锁住当前工作区的草稿，再检查版本及状态。已提交的相同版本直接读回原任务。待提交版本还要复核查询的授权、外部复核状态、榜单、月度合计和订单明细。成功时插入 `crm_tasks` 并把草稿标为 SUBMITTED。任一步抛出异常，事务回滚。`UNIQUE(draft_id)` 作为数据库层约束。12 个并发请求在同一草稿上只得到一个任务编号。
+
+幂等范围是一份草稿。不同草稿可以代表同一客户的两次独立回访。撤回适用于未提交草稿。当前系统没有向客户发送消息，也没有面向真实 CRM 的跨系统事务。接入外部 CRM 时还需要持久化待发送事件、使用外部幂等键、记录远端回执并处理超时后的查询与补偿。
+
+## 可选意图模型
+
+离线规则始终可以独立运行。`INTENT_MODE=openai` 且 `question` 非空时，Java 向 `OPENAI_BASE_URL` 追加 `/chat/completions`，发送系统分类指令和本轮文本。只把模型回复视作 `action`、`channel`、`limit` 三个候选字段。数字、名单、权限和回访确认不经过生成式回答。原始问题仍可能含敏感描述，使用外部模型前应确认文本允许出站。
+
+| 配置 | 默认值与说明 |
+| --- | --- |
+| `INTENT_MODE` | `offline`，可设 `openai` |
+| `OPENAI_BASE_URL` | `http://127.0.0.1:8080/v1`，填兼容接口根路径，勿重复附加聊天路径 |
+| `OPENAI_MODEL` | `local-model`，需匹配已启动的模型名或别名 |
+| `OPENAI_API_KEY` | 默认空，未启用鉴权的本机模型可留空 |
+| `MODEL_TIMEOUT_SECONDS` | 默认 45 秒，本地模型冷启动可调大 |
+| `MODEL_INPUT_CNY_PER_MILLION`、`MODEL_OUTPUT_CNY_PER_MILLION` | 每百万输入、输出词元的人民币单价。缺少用量或价格时返回 null |
+| `CHANNEL_SCOPE`、`STATE_DIR` | 默认 ALL 和 `./.state`。不同进程要使用不同目录和端口 |
+
+模型请求非流式、温度 0，要求输出 JSON 对象。带额外 SQL 字段、枚举不合法、格式不正确、超时或上游异常时，`intent.provider` 为 `fallback` 且展示提醒。若问题本身无法被离线规则理解，返回 CLARIFY。合法但越权的渠道仍经服务端授权校验。`status` 是本轮实际执行结果，`intent.action` 记录模型的原始分类。两者可能不同。检查本地模型能力时必须验证后者并排除 fallback。
+
+本地兼容服务可参阅[运行命令](api.md#可选意图抽取)和[本机模型专项记录](local-model.md)。真实百炼使用[阿里云 OpenAI 兼容接口](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)。例如北京地域可将 `OPENAI_BASE_URL` 设为 `https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`，将工作空间内可用、支持 JSON 输出的模型名设给 `OPENAI_MODEL`，通过进程环境注入同地域密钥。当前构建与默认测试不会调用百炼。切换外部服务会产生数据出站和潜在费用，禁止把密钥放入浏览器、仓库或截图。
+
+## DataAgent 独立复核
+
+该接入以部署在另一进程中的 Spring AI Alibaba DataAgent 为边界，版本参考 [27e7baa](https://github.com/spring-ai-alibaba/DataAgent/tree/27e7baa85db868a7364a977031f8f705d5988f1c)。本项目只实现真实 HTTP 客户端及本地比对，不随 JAR 提供上游服务、管理后台、向量索引、模型和数据源。可以在未接 DataAgent 时完成全部本地演示。
+
+**准备只读数据。** 以专业自行车店为例，在仓库根目录运行 `python eval/export_dataagent.py --scope BIKE`。它从内置压缩包导出 `.data/channel_sales_BIKE.csv`，共 7,987 行，只有经销商编号、渠道、日期键、币种和金额。在独立测试库用 [channel_sales.sql](../sql/channel_sales.sql) 建表，跳过表头导入 CSV。使用有且仅有该表读取权限的账号为上游智能体配置数据源，完成表结构识别、语义说明、模型和发布配置。切换部署范围时同步重新准备数据集和账号，不能依靠提示词限制数据库权限。
+
+**配置进程。** 使用 `DATAAGENT_URL` 指定上游服务根路径，例如 `http://127.0.0.1:8065`，实际以服务监听地址为准。设置数字 `DATAAGENT_ID` 和已发布智能体的 `DATAAGENT_API_KEY`，并将 `CHANNEL_SCOPE` 设为 BIKE。`DATAAGENT_TIMEOUT_SECONDS` 默认 90。省略 URL 时禁用。可以通过 `mvn -Dtest=DataAgentIT test` 显式运行[真实联调入口](../src/test/java/io/channel/DataAgentIT.java)。此命令会发起一次真实复核，可能触发上游的多次模型调用。常规 `mvn verify` 只运行替身测试。
+
+**发出请求。** 在“统计口径与查询依据”选择确认调用，或在本地 API 对 `/api/queries/{id}/verify` 发送 POST JSON `{"confirmed":true}`。该接口需有非空榜单。服务端用已授权的季度、渠道、币种和数量组成问题，创建独立 conversationId，发送 `GET /api/stream/search`，要求 `text/event-stream` 并使用 `X-API-Key`。对接依据为上游 [GraphController](https://github.com/spring-ai-alibaba/DataAgent/blob/27e7baa85db868a7364a977031f8f705d5988f1c/data-agent-management/src/main/java/com/alibaba/cloud/ai/dataagent/controller/GraphController.java)、[API Key 读取逻辑](https://github.com/spring-ai-alibaba/DataAgent/blob/27e7baa85db868a7364a977031f8f705d5988f1c/data-agent-management/src/main/java/com/alibaba/cloud/ai/dataagent/security/AgentApiKeyServerAuthenticationConverter.java)和 [GraphNodeResponse](https://github.com/spring-ai-alibaba/DataAgent/blob/27e7baa85db868a7364a977031f8f705d5988f1c/data-agent-management/src/main/java/com/alibaba/cloud/ai/dataagent/vo/GraphNodeResponse.java)。
+
+**检查契约。** 适配器缓冲完整响应，按上游逐行 JSON 的 SSE 格式读取。只解析 `eventType=FINAL_ANSWER` 的 `text`，忽略中间节点输出，不执行返回的 SQL。最终文本必须包含可解析的单个 JSON 对象。如查询 BIKE 前一名，预期结构如下。
+
+```json
+{"ranking":[{"resellerKey":531,"previous":12684.4380,"current":3869.1491}]}
+```
+
+逐行检查客户编号、顺序、行数与两期四位精度金额。两期金额相同即可复算降额。相符记 MATCH，不符记 MISMATCH。上游返回长报告、没有终态、接口超时、金额无法解析或格式不匹配时记 UNVERIFIED。后两者会阻止该快照创建或确认回访。保留原记录，排除原因后重新查询。另一次查询产生独立编号，复核仍为可选。复核不能撤销此前已经提交的任务。
+
+本机替身测试覆盖实际请求头、路径、过滤后的提问、流式终态、金额与编号不一致、不可用和无终态。完整上游服务尚未在此交付中联调。即使版本匹配，模型也可能输出自然语言表格，需通过上述真实入口确认最终结构。
+
+## 如何复测
+
+### 从构建到 HTTP
+
+Windows 可用 `.\start.cmd -BuildOnly`，macOS 或 Linux 可用 `mvn -B -ntp clean verify`。默认 JUnit 测试无真实外部付费调用。`IntegrationTest` 在本机环回地址分配临时端口，提供可控的 HTTP 替身。`LocalModelIT` 和 `DataAgentIT` 需要手工选择。
+
+| 测试 | 证明的事情 |
+| --- | --- |
+| AnalyticsTest | 四组 14 项指标、完整 96 家及各渠道排序和金额、SQL 读取权限、分母为零与汇总失衡 |
+| ApiTest | 澄清、渠道重排、第三渠道追问、13 行证据、零基数、空数据、未知字段、过期及撤回版本、并发、快照篡改 |
+| ScopeTest | 受限工作区请求 ALL 只能得到本渠道，限制其他渠道、历史、证据和草稿 |
+| IntegrationTest | 兼容接口能真实影响参数，记录计价，验证模型异常回退与 DataAgent 的名单和金额比对 |
+
+构建后运行 `python eval/acceptance_http.py`。该脚本启动临时 Java 进程，独立核对所有渠道、客户和金额，通过真实 HTTP 并发确认同一版本，再重启检查保存结果。它依赖仓库内的 `showcase/sales.js` 和可执行的 Java 17+，若本机 PATH 仍是旧版 Java，可用 `JAVA_COMMAND` 指向完整的 java 可执行文件。默认 Maven 测试不依赖这个脚本或展示站点。
+
+### 核对所有可选条件
+
+启动一份独立的全渠道离线应用后，运行 `uv run eval/matrix.py --port 18082`，把端口换成实际值。脚本对微软原表用 DuckDB 的条件聚合计算 7 个季度 × 5 个币种 × 4 个渠道范围，逐组调用 HTTP 接口比对 15 项指标、空数据状态、最多前 100 个客户编号、所属渠道、两期金额和降额。该过程向隔离实例写入 140 条查询快照，不创建模拟任务。本机结果为 140 组全部相符，其中 15 组双期无订单，共核对 1,296 行排名。这里的行数跨期间与渠道重复统计，不能当成客户数。
+
+### 浏览器验收
+
+在另一个空的状态目录启动服务，以免把测试待办混入日常演示。以下步骤适用于有 Node.js 和 Edge 的 Windows 机器。浏览器自动化依赖只用于测试。
+
+```powershell
+$env:STATE_DIR = './.state/browser-qa'
+$env:INTENT_MODE = 'offline'
+$env:CHANNEL_SCOPE = 'ALL'
+$env:DATAAGENT_URL = ''
+.\start.cmd -Port 18082
+```
+
+另开一个 PowerShell 窗口，仍从项目根目录运行。
+
+```powershell
+npm.cmd install --prefix .state/ui --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
+$env:NODE_PATH = (Resolve-Path .state/ui/node_modules).Path
+$env:BROWSER = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+$env:BASE_URL = 'http://127.0.0.1:18082'
+node eval/ui-smoke.cjs
+```
+
+脚本使用真实页面点击新对话、图表、渠道追问、证据、保存、确认、历史、撤回。每次运行会产生一条本地模拟待办和一条撤回记录。检查 1280、1024、390、360 像素宽的内容溢出，并将运行截图保存到 `.state/ui/`。更换浏览器时将 `BROWSER` 指向本机兼容的 Chromium 可执行文件。
+
+### 耗时与费用
+
+```sh
+python eval/benchmark.py --port 18082 --runs 30
+```
+
+每组先查全渠道再限定专业自行车店。两轮前五名单、继承条件和第 531 家的四位降额全部正确才计为有效，任一不符直接中止。使用客户端单调时钟记录两轮 HTTP、序列化及校验时间，按最近秩计算 P50、P95。该脚本会新增查询历史。服务端 `elapsedMs` 是解析与分析阶段的计时，不含后续入库、网络及浏览器渲染。
+
+本机一次记录使用 Windows、Corretto 17、构建后的 JAR、内置 H2，先完成一轮浏览器操作再串行测量。30 组、60 次 HTTP 调用全部通过。**每组 P50 92.1 毫秒，P95 99.2 毫秒**。离线模型用量为 0。该数据只用于说明复现方法，没有测量云端并发容量。
+
+脚本默认拒绝配置过外部模型的实例。只有显式传入 `--include-configured-model` 才允许调用已配置服务。模型估算费用为 `(输入词元数 × 每百万输入单价 + 输出词元数 × 每百万输出单价) / 1,000,000`。单价应按当前模型、地域、上下文档位和合同填写。用量或价格缺失时显示 unknown，回退次数单独列出。DataAgent 内部可能调用多次模型，本服务没有上游账单，不能把它计为零。云端每次有效分析成本还应分摊计算、存储、日志、网络、失败调用和人工复核费用。离线不调用付费接口，本机计算和维护仍有成本。
+
+## 部署与回滚
+
+### 单机或容器
+
+[Dockerfile](../Dockerfile) 在 JDK 17 构建阶段执行默认测试，运行阶段仅复制 JAR，使用 UID 10001。镜像内服务监听 8082，容器本身监听全部接口。默认 [Compose](../compose.yaml) 只映射宿主机 `127.0.0.1`，挂载 `/state` 持久卷，临时文件写到 `/tmp`。`.dockerignore` 限制构建上下文。`.env.example` 仅供对照，直接运行脚本读取进程变量。
+
+```sh
+docker compose config --quiet
+docker compose up --build -d
+docker compose logs --tail 40 channel-insights
+curl --fail http://127.0.0.1:8082/api/health
+docker compose restart channel-insights
+docker compose down
+```
+
+验证时先在页面保存一条模拟任务，等待服务重启后用 `GET /api/workspace` 比较任务 ID。`down` 默认保留命名卷。不同工作区使用不同 Compose 项目名和端口。容器内的 127.0.0.1 指向容器自身，若对接宿主机模型，需使用容器可达的模型地址。仅在本机确认模型可达后开启 `INTENT_MODE=openai`。当前开发流程只执行 Compose 配置校验，镜像构建及容器运行结果以[部署验收记录](acceptance.md)为准。
+
+### 云端试验方案
+
+以下是迁移建议，本项目没有在云上开通资源或创建账单。
+
+1. **先复刻本机。** 在隔离环境的单台 ECS 以相同镜像、同一数据哈希和默认离线模式运行。持久卷使用独立磁盘，备份前停服务并复制完整状态目录。演示机只可通过已认证的访问入口或私有网络到达。当前工作台缺少多用户登录，禁止直接公开端口。
+2. **加入授权边界。** 若需要多用户，先从可信身份系统获取主体与授权集合。将 `Access`、数据源视图、历史和草稿主键扩展为按租户与用户隔离。服务端重新计算授权与请求的交集。分别验证两个身份下的查询、旧链接、下钻、草稿和提交，检查权限变更后旧版本失效。
+3. **替换数据库。** 单实例 H2 文件不适用于多个副本共享写入。准备 RDS 等托管数据库时，销售视图和状态表分别配置只读账号与事务账号。将 [SalesView](../src/main/java/io/channel/SalesView.java) 的数据装载改为连接池，迁移 SQL 方言、索引、状态表和版本约束。需要编写迁移并重新跑完整 SQL 对照与并发测试。仅设置 JDBC 地址不能完成这一步。
+4. **单独启用模型。** 配置百炼或其他受控端点，凭证由服务端注入。先用已知问题和未见过的渠道表达测试，比较原始意图、实际执行条件、名单、金额和回退率。按调用次数与每次有效分析成本设置试验预算。外部 DataAgent 的数据源权限和用量要独立验收。
+5. **观测与停机。** 按查询编号记录授权范围、样例版本、耗时、模型用量、回退状态和结果行数。上报日志时排除令牌、完整订单、回访内容和原始问题。遇到跨范围返回、金额偏差或重复任务，立即暂停写入和试验。下线模型可把 `INTENT_MODE` 切回 offline、清空 `DATAAGENT_URL` 并重启。保留旧镜像和迁移前备份，数据结构不兼容时使用独立目录恢复备份，再比对任务编号与验收基线。
+
+## 常见故障
+
+| 表现 | 处理 |
+| --- | --- |
+| 启动脚本未找到工具 | Windows x64 需 PowerShell、curl.exe、tar.exe，首次下载需网络。也可直接使用已有 JDK 与 Maven 手动构建。 |
+| 端口冲突或 H2 文件被锁 | 修改 PORT，同时为并行实例指定不同 STATE_DIR。不要删除现有数据库。 |
+| 没有名单或同比为横线 | 查看查询依据。2012 Q1、EUR、VAR 是双期无数据示例，2013 Q1、EUR、VAR 是上期基数为零示例。 |
+| HTTP 400 / 403 / 404 | 依次核对字段类型与季度、渠道授权、查询或草稿是否属于此工作区。 |
+| HTTP 409 | 先刷新草稿核对版本。若交易证据或外部验证未通过，请处理差异后重新查询，避免直接重试提交。 |
+| 模型不可用或未命中 | 检查模型端点、模型别名、超时和 JSON 输出支持。查看 intent.provider、intent.action、warning 区分模型输出、执行结果和本地回退。 |
