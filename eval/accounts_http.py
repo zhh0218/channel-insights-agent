@@ -107,7 +107,9 @@ def evaluate(tmp, port, browser):
     users[1]=("east","sales","ANALYST","BIKE")
     users[3]=("east","colleague","SALES","WAREHOUSE")
     configure()
-    with start(tmp,config,port):
+    # Keep the same files and choose a fresh port while Linux is closing the previous listener.
+    with start(tmp, config) as restarted:
+        port = int(restarted.rsplit(":", 1)[1])
         manager=login(0)
         former=login(1)
         assert former(path)["focusKey"]==key
